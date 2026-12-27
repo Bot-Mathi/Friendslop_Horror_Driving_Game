@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Props/Bush.gd" id="script"]
+[ext_resource type="PackedScene" path="res://Models/Bushes/Bush_Round.glb" id="round"]
+[ext_resource type="PackedScene" path="res://Models/Bushes/Bush_Wide.glb" id="wide"]
+[ext_resource type="PackedScene" path="res://Models/Bushes/Bush_Tall.glb" id="tall"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Branch.tscn" id="branch"]
+
+[sub_resource type="SphereShape3D" id="Shape"]
+radius = 0.7
+
+[node name="Bush" type="Area3D"]
+collision_layer = 0
+collision_mask = 8
+monitorable = false
+script = ExtResource("script")
+models = Array[PackedScene]([ExtResource("round"), ExtResource("wide"), ExtResource("tall")])
+branch = ExtResource("branch")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("Shape")
+
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]

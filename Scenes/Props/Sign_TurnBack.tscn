@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Props/Sign.gd" id="script"]
+[ext_resource type="PackedScene" path="res://Models/Props/Sign_TurnBack.glb" id="model"]
+
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(1.7, 2.4, 0.15)
+
+[node name="Sign_TurnBack" type="RigidBody3D"]
+collision_layer = 0
+mass = 15.0
+freeze = true
+script = ExtResource("script")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("Shape")
+
+[node name="CarDetector" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 8
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CarDetector"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("Shape")
+
+[connection signal="body_entered" from="CarDetector" to="." method="_on_car_detector_body_entered"]

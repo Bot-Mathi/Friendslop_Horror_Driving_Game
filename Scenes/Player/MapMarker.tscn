@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Player/MapMarker.gd" id="marker"]
+
+[node name="MapMarker" type="Node3D"]
+script = ExtResource("marker")

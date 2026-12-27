@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Models/Streetlights/Streetlight_Steel.glb" id="model"]
+[ext_resource type="Script" path="res://Scripts/Props/Streetlight.gd" id="script"]
+[ext_resource type="Shader" path="res://Shaders/light_beam.gdshader" id="beam"]
+
+[sub_resource type="StandardMaterial3D" id="GlowingGlass"]
+albedo_color = Color(1.0, 0.78, 0.5, 1)
+emission_enabled = true
+emission = Color(1.0, 0.78, 0.5, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="ShaderMaterial" id="BeamMaterial"]
+shader = ExtResource("beam")
+shader_parameter/color = Color(1.0, 0.78, 0.5, 1)
+shader_parameter/strength = 0.28
+
+[sub_resource type="CylinderMesh" id="BeamMesh"]
+material = SubResource("BeamMaterial")
+top_radius = 0.12
+bottom_radius = 4.98
+height = 7.35
+radial_segments = 24
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[node name="Streetlight_Steel" type="Node3D" node_paths=PackedStringArray("light", "light_beam", "glass")]
+script = ExtResource("script")
+light = NodePath("Light")
+light_beam = NodePath("LightBeam")
+glass = NodePath("Model/Glass")
+glowing_glass = SubResource("GlowingGlass")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Light" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 2.2, 7.05, 0)
+light_color = Color(1.0, 0.78, 0.5, 1)
+light_energy = 10.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+spot_range = 16.0
+spot_angle = 55.0
+spot_angle_attenuation = 0.8
+
+[node name="LightBeam" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 3.38, 0)
+cast_shadow = 0
+mesh = SubResource("BeamMesh")

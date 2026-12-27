@@ -1,0 +1,230 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Forest/MapGeneration.gd" id="map"]
+[ext_resource type="Shader" path="res://Shaders/forest_ground.gdshader" id="shader"]
+[ext_resource type="PackedScene" uid="uid://cepsfo8qo438x" path="res://Scenes/Player/Player.tscn" id="player"]
+[ext_resource type="PackedScene" uid="uid://cw735aynu8yq6" path="res://Scenes/Car/Car.tscn" id="car"]
+[ext_resource type="PackedScene" uid="uid://d3e0fbphveejm" path="res://Models/Trees/Pine_Tall.glb" id="tall"]
+[ext_resource type="PackedScene" uid="uid://c32u3abdtg02u" path="res://Models/Trees/Pine_Crooked.glb" id="crooked"]
+[ext_resource type="PackedScene" uid="uid://dap7p8f2rvbqo" path="res://Models/Trees/Pine_Old.glb" id="old"]
+[ext_resource type="PackedScene" uid="uid://dq2bxvlsl51o7" path="res://Models/Trees/Pine_Young.glb" id="young"]
+[ext_resource type="PackedScene" uid="uid://bj0qckk0tbov3" path="res://Models/Trees/Pine_Twisted.glb" id="twisted"]
+[ext_resource type="PackedScene" uid="uid://cw7r82200n1gl" path="res://Models/Trees/Pine_Giant.glb" id="giant"]
+[ext_resource type="PackedScene" uid="uid://dy5pcsefilo7" path="res://Models/Trees/Pine_Forked.glb" id="forked"]
+[ext_resource type="PackedScene" uid="uid://j7qy0w686qrd" path="res://Models/Trees/Pine_Dead.glb" id="dead"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Bush.tscn" id="bush"]
+[ext_resource type="Script" path="res://Scripts/Forest/PlaceStreetlights.gd" id="place_streetlights"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Streetlight_Wood.tscn" id="streetlight_wood"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Streetlight_Steel.tscn" id="streetlight_steel"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Streetlight_Lantern.tscn" id="streetlight_lantern"]
+[ext_resource type="PackedScene" path="res://Scenes/Forest/Ambience.tscn" id="ambience"]
+[ext_resource type="Script" path="res://Scripts/Forest/Foliage.gd" id="foliage"]
+[ext_resource type="Script" path="res://Scripts/Forest/RoadLines.gd" id="road_lines"]
+[ext_resource type="Script" path="res://Scripts/Forest/PlaceProps.gd" id="place_props"]
+[ext_resource type="Shader" path="res://Shaders/foliage.gdshader" id="foliage_shader"]
+[ext_resource type="PackedScene" path="res://Models/Foliage/Grass_Short.glb" id="grass_short"]
+[ext_resource type="PackedScene" path="res://Models/Foliage/Grass_Tall.glb" id="grass_tall"]
+[ext_resource type="PackedScene" path="res://Models/Foliage/Grass_Dry.glb" id="grass_dry"]
+[ext_resource type="PackedScene" path="res://Models/Foliage/Fern.glb" id="fern"]
+[ext_resource type="PackedScene" path="res://Models/Foliage/Rock.glb" id="rock"]
+[ext_resource type="PackedScene" path="res://Models/Foliage/Rock_Mossy.glb" id="rock_mossy"]
+[ext_resource type="PackedScene" path="res://Models/Foliage/Mushrooms.glb" id="mushrooms"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Fence.tscn" id="fence"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Sign_Danger.tscn" id="sign_danger"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Sign_Speed.tscn" id="sign_speed"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Sign_TurnBack.tscn" id="sign_turnback"]
+[ext_resource type="PackedScene" path="res://Models/Props/Log.glb" id="log"]
+[ext_resource type="PackedScene" path="res://Models/Props/Stump.glb" id="stump"]
+[ext_resource type="Texture2D" path="res://Models/Textures/forest_floor_color.png" id="grass_picture"]
+[ext_resource type="Texture2D" path="res://Models/Textures/forest_floor_normal.png" id="grass_bumps"]
+[ext_resource type="Texture2D" path="res://Models/Textures/mud_color.png" id="mud_picture"]
+[ext_resource type="Texture2D" path="res://Models/Textures/mud_normal.png" id="mud_bumps"]
+[ext_resource type="Texture2D" path="res://Models/Textures/gravel_color.png" id="gravel_picture"]
+[ext_resource type="Texture2D" path="res://Models/Textures/gravel_normal.png" id="gravel_bumps"]
+[ext_resource type="Texture2D" path="res://Models/Textures/asphalt_color.png" id="road_picture"]
+[ext_resource type="Texture2D" path="res://Models/Textures/asphalt_normal.png" id="road_bumps"]
+[ext_resource type="Texture2D" path="res://Models/Textures/rock_color.png" id="cliff_picture"]
+[ext_resource type="Texture2D" path="res://Models/Textures/road_paint_color.png" id="road_paint"]
+[ext_resource type="ArrayMesh" path="res://Models/Foliage/Stone.tres" id="stone"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.22, 0.27, 0.34, 1)
+sky_horizon_color = Color(0.46, 0.53, 0.59, 1)
+ground_bottom_color = Color(0.07, 0.08, 0.09, 1)
+ground_horizon_color = Color(0.46, 0.53, 0.59, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+glow_enabled = true
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.27, 0.31, 0.34, 1)
+fog_density = 1.0
+fog_depth_curve = 0.6
+fog_depth_begin = 3.0
+fog_depth_end = 95.0
+adjustment_enabled = true
+adjustment_saturation = 0.75
+
+[sub_resource type="FastNoiseLite" id="RoadNoise"]
+frequency = 0.0025
+fractal_type = 0
+
+[sub_resource type="FastNoiseLite" id="HillNoise"]
+frequency = 0.01
+fractal_octaves = 3
+
+[sub_resource type="FastNoiseLite" id="MudNoise"]
+frequency = 0.02
+fractal_octaves = 3
+
+[sub_resource type="FastNoiseLite" id="CliffNoise"]
+frequency = 0.02
+fractal_octaves = 3
+
+[sub_resource type="FastNoiseLite" id="GroundNoise"]
+frequency = 0.03
+
+[sub_resource type="NoiseTexture2D" id="GroundNoiseTexture"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("GroundNoise")
+
+[sub_resource type="ShaderMaterial" id="GroundMaterial"]
+shader = ExtResource("shader")
+shader_parameter/noise = SubResource("GroundNoiseTexture")
+shader_parameter/grass_picture = ExtResource("grass_picture")
+shader_parameter/grass_bumps = ExtResource("grass_bumps")
+shader_parameter/mud_picture = ExtResource("mud_picture")
+shader_parameter/mud_bumps = ExtResource("mud_bumps")
+shader_parameter/gravel_picture = ExtResource("gravel_picture")
+shader_parameter/gravel_bumps = ExtResource("gravel_bumps")
+shader_parameter/road_picture = ExtResource("road_picture")
+shader_parameter/road_bumps = ExtResource("road_bumps")
+shader_parameter/cliff_picture = ExtResource("cliff_picture")
+
+[sub_resource type="MultiMesh" id="Stones"]
+transform_format = 1
+mesh = ExtResource("stone")
+
+[sub_resource type="ShaderMaterial" id="GrassMaterial"]
+shader = ExtResource("foliage_shader")
+
+[sub_resource type="ShaderMaterial" id="FernMaterial"]
+shader = ExtResource("foliage_shader")
+shader_parameter/wind = 0.12
+
+[sub_resource type="StandardMaterial3D" id="LineMaterial"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+albedo_color = Color(0.8, 0.8, 0.8, 1)
+albedo_texture = ExtResource("road_paint")
+uv1_scale = Vector3(3, 2, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="LineMesh"]
+material = SubResource("LineMaterial")
+size = Vector3(0.14, 0.02, 2.4)
+
+[sub_resource type="MultiMesh" id="Lines"]
+transform_format = 1
+mesh = SubResource("LineMesh")
+
+[node name="Forest" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
+light_color = Color(0.7, 0.8, 1, 1)
+light_energy = 0.5
+shadow_enabled = true
+shadow_opacity = 0.8
+directional_shadow_max_distance = 60.0
+
+[node name="Player" parent="." instance=ExtResource("player")]
+
+[node name="Car" parent="." instance=ExtResource("car")]
+
+[node name="Map" type="Node3D" parent="." node_paths=PackedStringArray("rubble", "car", "player")]
+script = ExtResource("map")
+road_noise = SubResource("RoadNoise")
+rubble = NodePath("Rubble")
+trees = Array[PackedScene]([ExtResource("tall"), ExtResource("crooked"), ExtResource("old"), ExtResource("young"), ExtResource("twisted"), ExtResource("giant"), ExtResource("forked"), ExtResource("dead")])
+tree_view_distance = 100.0
+bush = ExtResource("bush")
+hill_noise = SubResource("HillNoise")
+mud_noise = SubResource("MudNoise")
+cliff_noise = SubResource("CliffNoise")
+ground_material = SubResource("GroundMaterial")
+car = NodePath("../Car")
+player = NodePath("../Player")
+
+[node name="Rubble" type="MultiMeshInstance3D" parent="Map"]
+cast_shadow = 0
+multimesh = SubResource("Stones")
+
+[node name="Streetlights" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("place_streetlights")
+map = NodePath("../Map")
+streetlights = Array[PackedScene]([ExtResource("streetlight_wood"), ExtResource("streetlight_steel"), ExtResource("streetlight_lantern")])
+
+[node name="RoadLines" type="MultiMeshInstance3D" parent="." node_paths=PackedStringArray("map")]
+cast_shadow = 0
+multimesh = SubResource("Lines")
+script = ExtResource("road_lines")
+map = NodePath("../Map")
+
+[node name="Props" type="Node3D" parent="." node_paths=PackedStringArray("map", "streetlights")]
+script = ExtResource("place_props")
+map = NodePath("../Map")
+streetlights = NodePath("../Streetlights")
+fence = ExtResource("fence")
+signs = Array[PackedScene]([ExtResource("sign_danger"), ExtResource("sign_speed"), ExtResource("sign_turnback")])
+logs = Array[PackedScene]([ExtResource("log"), ExtResource("stump")])
+
+[node name="Grass" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("foliage")
+map = NodePath("../Map")
+models = Array[PackedScene]([ExtResource("grass_short"), ExtResource("grass_short"), ExtResource("grass_tall"), ExtResource("grass_dry")])
+material = SubResource("GrassMaterial")
+plants_per_square = 550
+
+[node name="Ferns" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("foliage")
+map = NodePath("../Map")
+models = Array[PackedScene]([ExtResource("fern")])
+material = SubResource("FernMaterial")
+plants_per_square = 45
+road_distance = 2.0
+amount_on_mud = 0.4
+smallest = 0.6
+biggest = 1.5
+
+[node name="Rocks" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("foliage")
+map = NodePath("../Map")
+models = Array[PackedScene]([ExtResource("rock"), ExtResource("rock_mossy")])
+plants_per_square = 14
+view_distance = 60.0
+road_distance = 2.0
+amount_on_mud = 1.0
+smallest = 0.4
+biggest = 1.3
+
+[node name="Mushrooms" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("foliage")
+map = NodePath("../Map")
+models = Array[PackedScene]([ExtResource("mushrooms")])
+plants_per_square = 14
+view_distance = 25.0
+road_distance = 3.0
+amount_on_mud = 0.8
+
+[node name="Ambience" parent="." instance=ExtResource("ambience")]
