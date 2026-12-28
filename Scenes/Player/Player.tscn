@@ -155,6 +155,9 @@ properties/10/replication_mode = 1
 properties/11/path = NodePath(".:_has_landed")
 properties/11/spawn = false
 properties/11/replication_mode = 1
+properties/12/path = NodePath(".:health")
+properties/12/spawn = false
+properties/12/replication_mode = 1
 
 [node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081]
 collision_layer = 4

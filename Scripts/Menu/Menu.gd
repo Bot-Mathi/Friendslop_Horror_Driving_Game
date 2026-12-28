@@ -12,6 +12,9 @@ func _ready():
 	multiplayer.peer_connected.connect(show_players)
 	multiplayer.peer_disconnected.connect(show_players)
 	multiplayer.connection_failed.connect(show_connection_failed)
+	if Network.get_players().size() > 1: # You came back from the forest together
+		show_players()
+		INFO_TEXT.text += "\nYour maps were not the same. Everyone needs the same version of the game"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):

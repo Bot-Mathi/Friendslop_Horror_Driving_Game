@@ -12,7 +12,7 @@ const PORT = 7777 # The "door" on the host's computer that the others connect th
 const MAX_PLAYERS = 8
 
 var map_seed : int = randi() # The host sends this to everyone, so they all make the same map
-var _loaded : Array[int] = [] # The players that are done making the map. Only the host uses this
+var _map_checks = {} # The map check from each player that is done making the map. Only the host uses this
 
 func _ready():
 	multiplayer.peer_disconnected.connect(player_left)
@@ -34,7 +34,7 @@ func join_game(address : String) -> Error:
 	return error
 
 func leave_game():
-	_loaded.clear()
+	_map_checks.clear()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	get_tree().change_scene_to_file("res://Scenes/Menu/Menu.tscn")
 
@@ -60,19 +60,33 @@ func load_forest(host_seed : int):
 	map_seed = host_seed
 	get_tree().change_scene_to_file("res://Scenes/Forest/Forest.tscn")
 
-# Everyone tells the host when their map is done
+# Everyone tells the host when their map is done.
+# The map check is a number that is only the same if the maps are the same
 @rpc("any_peer", "call_local")
-func finished_loading():
-	_loaded.append(multiplayer.get_remote_sender_id())
+func finished_loading(map_check : int):
+	_map_checks[multiplayer.get_remote_sender_id()] = map_check
 	check_loaded()
 
 func check_loaded():
+	var is_same_map = true
 	for id in get_players():
-		if not id in _loaded:
+		if not id in _map_checks:
 			return
-	_loaded.clear()
-	start_playing.rpc()
+		if _map_checks[id] != _map_checks[1]:
+			is_same_map = false
+	_map_checks.clear()
+
+	if is_same_map:
+		start_playing.rpc()
+	else:
+		back_to_menu.rpc()
 
 @rpc("call_local")
 func start_playing():
 	everyone_loaded.emit()
+
+# You are still connected, so the host can start again
+@rpc("call_local")
+func back_to_menu():
+	multiplayer.multiplayer_peer.refuse_new_connections = false
+	get_tree().change_scene_to_file("res://Scenes/Menu/Menu.tscn")

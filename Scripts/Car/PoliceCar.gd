@@ -1,9 +1,9 @@
 extends "res://Scripts/Car/car.gd"
 
 # The police car drives slowly along the roads with two dead policemen inside.
-# When its light hits a car that someone drives, the battery in that car dies.
-# Then the police car stops, and the policemen walk over to look inside.
-# While they are out, everyone can take the police car. Then it is just a normal car.
+# When its light hits a car that someone drives, it works like an EMP: The battery in that car dies, and the siren starts.
+# Then they drive to it, and walk over to look inside. Policeman.gd is what they do on foot.
+# While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
 # Only the host decides what the police do. Without a map there is no police, so the car is free to drive
 
 const Policeman = preload("res://Scripts/Monsters/Policeman.gd")
@@ -15,44 +15,51 @@ const POLICE = -1 # The driver and passenger when the policemen sit there. Playe
 @export var patrol_speed : float = 6.0 # Meters per second. Multiply by 3.6 to get km/h
 @export var turn_speed : float = 3.0 # The speed in sharp turns
 @export var light_range : float = 18.0 # How close a car has to be before its battery dies
+@export var emp_brake : float = 4.0 # How fast a dead car stops, in m/s each second. Otherwise it could roll away down a hill
 @export var stop_distance : float = 10.0 # How close they park to the car they stopped
 @export var wait_time : float = 3.0 # Seconds before the policemen get out
 @export var lane : float = 1.6 # How far to the right of the middle of the road it drives
+@export var foot_view : float = 20.0 # On foot, they inspect every car that stands still and is closer than this
 @export var look_ahead : float = 7.0 # It steers towards a point on the road this many meters in front of it
 
 var _policemen = [] # Empty when there is no map
 var _road : PackedVector2Array # The points along the road it is driving on
 var _point : int = 0 # The point on the road it steers towards
 
-var _target : RigidBody3D # The car they have stopped
-var _turns : int = 0 # How many times it has turned around to get to that car
+var target : RigidBody3D # The car the EMP killed. They have it until they sit in the police car again
+var is_stolen : bool = false # The policemen are on foot until they find it again
+var _inspected = [] # The cars they have been at since it was stolen
 var _wait_timer : float = 0.0
 var _stuck_time : float = 0.0 # Seconds it has tried to drive without moving
 var _reverse_time : float = 0.0 # Seconds left of driving backwards
+var _car_room : float = 4.0 # How far to the side of other cars it drives. It grows each time it gets stuck
 var _road_distance : float = 0.0 # How far it is from the middle of the road
+
+@onready var SIREN = $Siren
 
 # ---- Where it drives ----
 
 func _ready():
 	super() # Runs the same function in Vehicle.gd
 	if map != null:
+		add_to_group("Police")
 		add_policemen()
 
 func start():
 	if map != null:
 		set_police_inside(true)
-		find_road()
+		find_road(self)
 		for man in _policemen:
 			man.get_node("Synchronizer").public_visibility = true # Now it can send to the others
 	super()
 
-# The road it is closest to. It drives the way the car already points
-func find_road():
-	var pos = get_flat_position(self)
+# The closest road. They follow it the way they already point. The walker is this car, or a policeman on foot
+func find_road(walker : Node3D):
+	var pos = get_flat_position(walker)
 	_road = map.get_closest_road(map.road_lines, pos)
 	_point = map.get_closest_point(_road, pos)
 
-	var forward = Vector2(-global_basis.z.x, -global_basis.z.z)
+	var forward = Vector2(-walker.global_basis.z.x, -walker.global_basis.z.z)
 	var i = max(_point, 1)
 	if forward.dot(_road[i] - _road[i - 1]) < 0:
 		turn_around()
@@ -62,14 +69,14 @@ func turn_around():
 	_point = _road.size() - 1 - _point
 
 # The roads are flat, like on a paper map
-func get_flat_position(car : Node3D) -> Vector2:
-	return Vector2(car.global_position.x, car.global_position.z)
+func get_flat_position(node : Node3D) -> Vector2:
+	return Vector2(node.global_position.x, node.global_position.z)
 
 # They are not inside the car's scene, because the player who drives the car controls everything in there
 func add_policemen():
 	for door in [DOOR_LEFT, DOOR_RIGHT]:
 		var new_policeman = policeman.instantiate()
-		new_policeman.name = "Policeman" + str(_policemen.size()) # It has to have the same name for everyone
+		new_policeman.name = name + " Policeman" + str(_policemen.size()) # It has to have the same name for everyone
 		new_policeman.police_car = self
 		new_policeman.own_door = door.get_node("StaticBody3D")
 		_policemen.append(new_policeman)
@@ -80,53 +87,111 @@ func set_police_inside(inside : bool):
 	driver = POLICE if inside else 0
 	passenger = POLICE if inside else 0
 	if inside:
+		target = null
 		control_from(1) # The last player who drove it may still have control
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	if target != null and not target.engine_works():
+		brake_target(delta)
 	if not multiplayer.is_server() or map == null:
 		return
 
 	if driver == POLICE:
-		if _target == null:
+		if target == null:
 			look_for_cars()
 		elif linear_velocity.length() < 0.5 and handbrake_locked:
 			_wait_timer += delta
 			if _wait_timer > wait_time:
 				let_policemen_out()
-	elif are_policemen_home():
+		return
+
+	if driver != 0 or passenger != 0:
+		is_stolen = true
+	if are_policemen(Policeman.ON_FOOT):
+		walk_along_road()
+	elif are_policemen(Policeman.WAIT) and is_stolen:
+		find_road(_policemen[0])
+		for man in _policemen:
+			man.change_state.rpc(Policeman.ON_FOOT)
+	elif are_policemen(Policeman.WAIT):
 		set_police_inside.rpc(true)
-		find_road()
+		find_road(self)
+		_inspected.clear()
 		for man in _policemen:
 			man.change_state.rpc(Policeman.GET_IN)
 
 func look_for_cars():
 	for car in get_tree().get_nodes_in_group("Car"):
-		if car.driver > 0 and global_position.distance_to(car.global_position) < light_range:
-			_target = car
-			_turns = 0
+		if car.driver > 0 and not has_other_police(car) and global_position.distance_to(car.global_position) < light_range:
 			_wait_timer = 0.0
-			kill_battery.rpc(car.get_path())
+			trigger_emp.rpc(car.get_path())
 			return
 
+# Another police car has already stopped it
+func has_other_police(car : RigidBody3D) -> bool:
+	for police in get_tree().get_nodes_in_group("Police"):
+		if police != self and police.target == car:
+			return true
+	return false
+
+# Runs for everyone. The siren sound is 15 seconds long, and then it stops by itself
 @rpc("any_peer", "call_local")
-func kill_battery(car_path : NodePath):
-	get_node(car_path).PARTS.kill_battery()
+func trigger_emp(car_path : NodePath):
+	target = get_node(car_path)
+	target.PARTS.kill_battery()
+	SIREN.play()
+
+# Only the computer that moves the dead car can slow it down
+func brake_target(delta : float):
+	if target.is_multiplayer_authority():
+		var velocity = target.linear_velocity
+		target.linear_velocity = velocity.move_toward(Vector3(0, velocity.y, 0), emp_brake * delta)
 
 func let_policemen_out():
 	set_police_inside.rpc(false)
 	for man in _policemen:
-		man.inspect(_target)
-	_target = null
+		man.inspect(target)
+	_inspected.append(target)
 
-# They wait for each other outside, and get in at the same time
-func are_policemen_home() -> bool:
-	if driver != 0 or passenger != 0:
-		return false
+# They wait for each other, so they always do the next thing together
+func are_policemen(state : int) -> bool:
 	for man in _policemen:
-		if man.state != Policeman.WAIT_AT_HOME:
+		if man.state != state:
 			return false
 	return true
+
+# ---- When it is stolen ----
+
+# They look for cars that stand still. If it is their own car and it is empty, they take it back
+func walk_along_road():
+	target = null
+	for car in get_tree().get_nodes_in_group("Car"):
+		var is_empty = car.driver <= 0 and car.passenger <= 0 # The policemen are -1
+		var distance = _policemen[0].global_position.distance_to(car.global_position)
+		if distance > foot_view or car.linear_velocity.length() > 1.0 or has_other_police(car):
+			continue
+		if is_empty and (car in _inspected or (car != self and car.is_in_group("Police"))):
+			continue
+
+		if car == self and is_empty:
+			is_stolen = false
+		elif car != self:
+			_inspected.append(car)
+		for man in _policemen:
+			if is_stolen:
+				man.walk_to_car(car)
+			else:
+				man.go_home()
+		return
+	find_next_point(_policemen[0], 3.0)
+
+# They walk next to each other. The side is how far to the right of the middle of the road
+func get_foot_goal(side : float) -> Vector3:
+	var i = min(_point, _road.size() - 2)
+	var right = -_road[i].direction_to(_road[i + 1]).orthogonal()
+	var goal = _road[_point] + right * side
+	return Vector3(goal.x, 0, goal.y)
 
 # ---- How it drives ----
 
@@ -150,7 +215,7 @@ func get_input():
 	if handbrake_locked:
 		lock_handbrake.rpc(false)
 
-	find_next_point()
+	find_next_point(self, look_ahead)
 	var goal = to_local(get_road_goal())
 	var angle = atan2(-goal.x, -goal.z) # More than 0 is to the left
 	steering_input = clamp(angle * 2, -1, 1)
@@ -169,39 +234,46 @@ func get_input():
 		throttle = clamp((wanted_speed - speed) * 0.3, 0, 0.4)
 		brake = clamp((speed - wanted_speed - 1) * 0.2, 0, 1)
 
-# It stops when it is close to the car, and the car has stopped too
+# It waits until the dead car stands still. Then it stops close to it, or at the closest place on the road
 func is_stopping() -> bool:
-	if _target == null:
+	if target == null:
 		return false
-	if handbrake_locked or _turns > 1: # It can't get any closer on the road
+	if handbrake_locked:
 		return true
-	var distance = global_position.distance_to(_target.global_position)
-	return distance < stop_distance and _target.linear_velocity.length() < 2.0
+	if target.linear_velocity.length() > 1.0:
+		return false
+	return global_position.distance_to(target.global_position) < stop_distance or get_meters_past_target() > 0
 
-func find_next_point():
-	if _target != null:
-		turn_to_target()
-	while get_flat_position(self).distance_to(_road[_point]) < look_ahead:
+# The points on the road are 1 meter apart, so the numbers tell how far it has driven past the car. Less than 0 is before it
+func get_meters_past_target() -> float:
+	return _point - look_ahead - map.get_closest_point(_road, get_flat_position(target))
+
+func find_next_point(walker : Node3D, distance : float):
+	if target != null and get_meters_past_target() > stop_distance: # It rolled past them, and is far behind now
+		turn_around()
+	while get_flat_position(walker).distance_to(_road[_point]) < distance:
 		_point += 1
 		if _point == _road.size():
 			choose_next_road()
 			return
 
-# The car they stopped can roll past them, and stand still far behind them.
-# The points on the road are 1 meter apart, so the numbers tell how far behind it is
-func turn_to_target():
-	var target_point = map.get_closest_point(_road, get_flat_position(_target))
-	if target_point < _point - look_ahead - stop_distance:
-		turn_around()
-		_turns += 1
-
-# A random road, or the one that goes to the car they stopped
+# A random road, or the one that goes to the car they stopped.
+# If there is more than one police car, they choose a road without another police car on it
 func choose_next_road():
 	var next_roads = map.get_next_roads(_road)
-	_road = next_roads.pick_random()
+	var free_roads = next_roads.filter(is_road_free)
+	_road = next_roads.pick_random() if free_roads.is_empty() else free_roads.pick_random()
 	_point = 0
-	if _target != null:
-		_road = map.get_closest_road(next_roads, get_flat_position(_target))
+	_car_room = 4.0
+	if target != null:
+		_road = map.get_closest_road(next_roads, get_flat_position(target))
+
+func is_road_free(road : PackedVector2Array) -> bool:
+	for police in get_tree().get_nodes_in_group("Police"):
+		var pos = get_flat_position(police)
+		if police != self and pos.distance_to(road[map.get_closest_point(road, pos)]) < 10:
+			return false
+	return true
 
 # The place on the ground it steers towards. It moves to the other side of the road if a car is in the way
 func get_road_goal() -> Vector3:
@@ -212,12 +284,13 @@ func get_road_goal() -> Vector3:
 		var offset = get_flat_position(car) - _road[_point]
 		var car_side = offset.dot(right)
 		if car != self and offset.length() < 8 and abs(car_side - lane) < 3:
-			side = car_side - 3 if car_side > 0 else car_side + 3
+			side = car_side - _car_room if car_side > 0 else car_side + _car_room
 	var goal = _road[_point] + right * side
 	return Vector3(goal.x, global_position.y, goal.y)
 
 # To turn around on the narrow road, it drives back and forth between the edges.
-# It also drives backwards for a while if something is in the way
+# It also drives backwards for a while if something is in the way.
+# _reverse_time keeps counting below 0. It always drives at least a second in each direction, so it gets somewhere
 func choose_direction(angle : float):
 	var delta = get_physics_process_delta_time()
 	_reverse_time -= delta
@@ -228,8 +301,10 @@ func choose_direction(angle : float):
 	var is_leaving_road = abs(angle) > 1.0 and road_distance > 2.5 and road_distance > _road_distance and abs(speed) > 0.3
 	_road_distance = road_distance
 
-	if _reverse_time <= 0 and (_stuck_time > 2.0 or (is_leaving_road and speed > 0)):
+	if _reverse_time <= 0 and (_stuck_time > 2.0 or (is_leaving_road and speed > 0 and _reverse_time < -1)):
+		if _stuck_time > 2.0:
+			_car_room = min(_car_room + 1, 7.0)
 		_reverse_time = 3.0
 		_stuck_time = 0.0
-	elif _reverse_time > 0 and is_leaving_road and speed < 0:
+	elif _reverse_time < 2 and _reverse_time > 0 and is_leaving_road and speed < 0:
 		_reverse_time = 0.0

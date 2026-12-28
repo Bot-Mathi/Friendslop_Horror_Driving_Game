@@ -76,6 +76,8 @@ var _fall_start : Vector3 # Where you fell out of the car
 var _has_landed : bool = false # You hit the ground after you fell out
 var _hit_by : RigidBody3D # The car that knocked you over. It drives over you while you are down
 
+var caught_by : CharacterBody3D # The policeman who holds you
+
 var network_position : Vector3 # Where this player is on their own computer. The Synchronizer node sends it to everyone
 
 @export var sensitivity : float = 0.005
@@ -111,6 +113,8 @@ func _process(delta: float) -> void:
 		network_position = global_position
 	elif driving:
 		sit_in_car()
+	elif caught_by != null:
+		hang(delta)
 	else:
 		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
 		if is_down:
@@ -124,6 +128,9 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
 		get_tree().quit()
+
+	if caught_by != null:
+		return
 
 	if not driving and not is_down:
 		# Crouch Logic
@@ -380,7 +387,7 @@ func fly_out_of_car(crash_velocity : Vector3):
 # A slow car just pushes you
 func hit_by_car(new_car : RigidBody3D):
 	var hit_velocity = new_car.linear_velocity
-	if not is_multiplayer_authority() or driving or is_down or hit_velocity.length() < SAFE_EXIT_SPEED:
+	if not is_multiplayer_authority() or driving or is_down or caught_by != null or hit_velocity.length() < SAFE_EXIT_SPEED:
 		return
 
 	take_damage(hit_velocity.length() * 3.6 * CRASH_DAMAGE)
@@ -440,6 +447,36 @@ func lie_down(delta : float):
 func lean_body():
 	rotation = Vector3(deg_to_rad(-90) * _lying, _fly_yaw, 0)
 
+# The policeman calls this on everyone's computer when he grabs you
+func get_caught(policeman : CharacterBody3D):
+	let_go_of_door()
+	drop_part()
+	if driving:
+		leave_car()
+	if _is_crouching:
+		_holding_crouch = false
+		crouching(false)
+	is_down = false
+	velocity = Vector3.ZERO
+	caught_by = policeman
+
+# He lets go when you are dead, and you fall over backwards
+func get_released():
+	caught_by = null
+	global_position += Vector3.UP * 0.3
+	fall_down(global_basis.z * 2)
+
+# You hang in his hands, and can only look into his mouth
+func hang(delta : float):
+	global_position = global_position.lerp(caught_by.get_hold_position(), 12 * delta)
+	rotation = Vector3(0, caught_by.rotation.y + PI, 0)
+
+	var direction = CAMERA.global_position.direction_to(caught_by.get_mouth_position())
+	_relative_yaw = lerp_angle(_relative_yaw, atan2(-direction.x, -direction.z), 12 * delta)
+	_relative_pitch = lerp_angle(_relative_pitch, asin(direction.y), 12 * delta)
+	CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0)
+	CAMERA.rotation.x = 0
+
 # Bounces you off to the side of the tree, so you keep going into the forest instead of straight back
 func bounce(old_velocity : Vector3):
 	var wall = get_wall_normal()
@@ -452,7 +489,7 @@ func bounce(old_velocity : Vector3):
 # You can get in through any door, but only out through the one you came in.
 # The handbrake can be reached from both seats
 func can_interact() -> bool:
-	if is_down or RAYCAST_VISION.is_colliding() == false:
+	if is_down or caught_by != null or RAYCAST_VISION.is_colliding() == false:
 		return false
 
 	var body = RAYCAST_VISION.get_collider()
@@ -467,7 +504,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 		
-	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and caught_by == null:
 		if event is InputEventMouseMotion:
 			_relative_yaw -= event.relative.x * sensitivity
 			_relative_pitch -= event.relative.y * sensitivity
@@ -497,6 +534,8 @@ func _physics_process(delta: float) -> void:
 
 	if is_down:
 		lie_down(delta)
+	elif caught_by != null:
+		hang(delta)
 	elif not driving:
 		if _held_door != null:
 			walk_to_door(delta)
@@ -571,7 +610,7 @@ func get_speed() -> float:
 
 # You can only sprint forwards
 func can_sprint() -> bool:
-	if driving or is_down or _is_crouching or _is_breathless:
+	if driving or is_down or caught_by != null or _is_crouching or _is_breathless:
 		return false
 	return Input.is_action_pressed("sprint") and Input.get_axis("forward", "back") < 0
 

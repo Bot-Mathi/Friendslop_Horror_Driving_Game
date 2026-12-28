@@ -1,17 +1,15 @@
 extends RigidBody3D
 
-# A part that fell off a car. Everyone lets it fly on their own computer, and when it lies still,
-# the host tells everyone where. After that it doesn't move, so many parts on the ground cost almost nothing
+# A part that fell off a car. Everyone lets it fly on their own computer, and when it lies still, the host tells everyone where.
+# Then it sleeps until something hits it, so many parts on the ground cost almost nothing
 
 const SHINE = preload("res://Scenes/Car/Part_Shine.tres")
 const SMALLEST_SIZE = 0.15 # Meters. The small parts are easier to look at when their box is a bit bigger
-const LONGEST_FLIGHT = 8.0 # Seconds. After that it stops, even if it still rolls
 const CARRY_POSITION = Vector3(0, -0.55, -0.75) # In front of the eyes of the one who carries it
 
 var type : String # The name of the part, like "Engine"
 var is_dead : bool = false # Only for batteries
 var carrier : CharacterBody3D # The player who carries it
-var _fly_time : float = 0.0
 
 @onready var SHAPE = $CollisionShape3D
 
@@ -41,17 +39,15 @@ func copy_model(part : Node3D):
 func get_color():
 	return get_child(-1).get_child(0).get_instance_shader_parameter("paint_color")
 
-func _physics_process(delta: float) -> void:
-	_fly_time += delta
-	if is_multiplayer_authority() and (sleeping or _fly_time > LONGEST_FLIGHT):
+# Godot lets it sleep when it lies still, and wakes it up when something hits it
+func _on_sleeping_state_changed():
+	if is_multiplayer_authority() and sleeping and carrier == null:
 		lie_still.rpc(global_transform)
 
-@rpc("call_local")
+@rpc
 func lie_still(place : Transform3D):
 	if carrier == null:
 		global_transform = place
-		freeze = true
-		set_physics_process(false)
 
 # ---- Carrying ----
 
@@ -59,15 +55,13 @@ func pick_up(player : CharacterBody3D):
 	carrier = player
 	freeze = true
 	SHAPE.disabled = true
-	set_physics_process(false)
 
 func drop():
 	linear_velocity = carrier.velocity
 	carrier = null
 	freeze = false
 	SHAPE.disabled = false
-	_fly_time = 0.0
-	set_physics_process(true)
+	sleeping = false # It slept on the ground before you picked it up. Without this, it would float in the air
 
 func _process(_delta: float) -> void:
 	if carrier == null:

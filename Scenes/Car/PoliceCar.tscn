@@ -31,7 +31,7 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Lightbar.glb" id="42_lightbar"]
 [ext_resource type="Script" path="res://Scripts/Car/PoliceLights.gd" id="43_police_lights"]
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/Policeman.tscn" id="44_policeman"]
-[ext_resource type="AudioStream" path="res://Sounds/PoliceRadio.wav" id="45_radio"]
+[ext_resource type="AudioStream" path="res://Sounds/PoliceSiren.wav" id="45_siren"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -171,7 +171,7 @@ vehicle = NodePath("../../..")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Car_Model/Mount_Door_L/Door_L" groups=["Chair", "Driver"]]
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Car_Model/Mount_Door_L/Door_L/StaticBody3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0673, 0.2436, -0.6889)
@@ -187,7 +187,7 @@ transform = Transform3D(1.3113414e-07, 0, -1, 0, 1, 0, 1, 0, 1.3113414e-07, 0.51
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Car_Model/Mount_Door_R/Door_R" groups=["Chair"]]
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Car_Model/Mount_Door_R/Door_R/StaticBody3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.067, 0.244, -0.689)
@@ -274,12 +274,12 @@ shape = SubResource("BoxShape3D_fbuiu")
 stream = ExtResource("10_2q5ox")
 autoplay = true
 
-[node name="Radio" type="AudioStreamPlayer3D" parent="."]
+[node name="Siren" type="AudioStreamPlayer3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, -0.6)
-stream = ExtResource("45_radio")
-unit_size = 4.0
-max_distance = 60.0
-autoplay = true
+stream = ExtResource("45_siren")
+volume_db = 6.0
+unit_size = 12.0
+max_distance = 200.0
 
 [node name="Smoke" parent="." instance=ExtResource("11_ynajl")]
 
@@ -300,7 +300,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.87, -1.36)
 [node name="Handbrake" type="StaticBody3D" parent="." groups=["Handbrake"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.08)
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Handbrake"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -0.13)

@@ -103,23 +103,24 @@ physics_material_override = SubResource("Slippery")
 freeze_mode = 1
 freeze = true
 script = ExtResource("vespa_script")
-max_torque = 24.0
+max_torque = 40.0
 engine_drag = 0.0002
 torque_curve = SubResource("TorqueCurve")
 gear_ratios = Array[float]([3.2, 2.0, 1.4, 1.0])
 reverse_ratio = 6.0
-final_drive = 5.0
+final_drive = 4.5
 front_brake_torque = 170.0
 rear_brake_torque = 110.0
 handbrake_torque = 250.0
 handbrake_front_torque = 60.0
-max_steering_angle = 30.0
-steering_speed = 30.0
-high_speed_steering = 0.7
+max_steering_angle = 35.0
+steering_speed = 45.0
+high_speed_steering = 0.55
 countersteer_assist = 0.0
 volume = 0.2
 air_drag = 0.25
 anti_spin = 3000.0
+max_lean = 45.0
 
 [node name="Vespa_Model" parent="." instance=ExtResource("vespa")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
@@ -233,7 +234,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.55, 0.55)
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Seats/Driver" groups=["Chair", "Driver"]]
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Seats/Driver/StaticBody3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, -0.25)
@@ -249,7 +250,7 @@ transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.9
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Seats/Passenger" groups=["Chair"]]
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Seats/Passenger/StaticBody3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0.625)

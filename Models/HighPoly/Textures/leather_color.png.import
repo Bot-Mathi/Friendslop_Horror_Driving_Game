@@ -3,16 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diupgtuow10hq"
-path.s3tc="res://.godot/imported/leather_color.png-b37c0c22bcf799dfb2fafc7393d1f13a.s3tc.ctex"
+path.etc2="res://.godot/imported/leather_color.png-b37c0c22bcf799dfb2fafc7393d1f13a.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Textures/leather_color.png"
-dest_files=["res://.godot/imported/leather_color.png-b37c0c22bcf799dfb2fafc7393d1f13a.s3tc.ctex"]
+dest_files=["res://.godot/imported/leather_color.png-b37c0c22bcf799dfb2fafc7393d1f13a.etc2.ctex"]
 
 [params]
 

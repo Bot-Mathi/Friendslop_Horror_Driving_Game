@@ -30,8 +30,8 @@ const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters
 @export_range(0, 8) var gas_station_count : int = 3 # There can be fewer, if the map is too small for all of them
 
 @export_group("Parked cars")
-@export var parked_car : PackedScene
-@export_range(0, 20) var parked_car_count : int = 8 # Empty cars beside random roads. Everyone can drive them
+@export var parked_vehicles : Array[PackedScene] # They take turns, so there is always a mix of them
+@export_range(0, 20) var parked_car_count : int = 8 # Empty cars and Vespas beside random roads. Everyone can drive them
 
 @export_group("Forest")
 @export var trees : Array[PackedScene]
@@ -54,6 +54,7 @@ const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters
 @export var car : Node3D
 @export var vespa : Node3D
 @export var police_car : Node3D
+@export_range(1, 5) var police_cars : int = 1 # How many there are on the map. More makes it harder
 
 # The ground is a grid of points. These have one number for each point
 var _points_x : int # How many points there are from left to right
@@ -104,7 +105,7 @@ func _ready():
 	park(vespa, get_start_spot(1), _start_side)
 	place_buildings()
 	place_parked_cars()
-	place_police_car()
+	place_police_cars()
 
 # ---- Roads ----
 
@@ -560,6 +561,10 @@ func plant_trees():
 			tree.scale = Vector3.ONE * randf_range(0.8, 1.2)
 			tree.get_child(0).visibility_range_end = tree_view_distance
 			tree.add_to_group("Tree") # Leaves fall from everything in this group
+			# The roots are ramps. Only the player (layer 2) and the wheels (layer 6) feel them,
+			# so the car rolls over them and doesn't crash into them. They are the last thing in the tree models
+			tree.get_child(-1).collision_layer = 2 + 32
+			tree.get_child(-1).collision_mask = 0
 			add_child(tree)
 
 func plant_bushes():
@@ -611,23 +616,41 @@ func place_buildings():
 		var to_road = _road_points[_building_points[i]] - _building_positions[i]
 		building.global_basis = Basis.looking_at(Vector3(to_road.x, 0, to_road.y))
 
-# Everyone has the same seed, so all players get the same cars with the same colors
+# Everyone has the same seed, so all players get the same vehicles with the same colors
 func place_parked_cars():
 	for i in _parked_cars.size():
-		var new_car = parked_car.instantiate()
+		var new_car = parked_vehicles[i % parked_vehicles.size()].instantiate()
 		new_car.name = "ParkedCar" + str(i) # It has to have the same name for all players, so they can share it
 		add_child(new_car)
 		park(new_car, _parked_cars[i][0], _parked_cars[i][1])
-		new_car.get_node("Car_Model").color = Color.from_hsv(randf(), randf_range(0.2, 0.9), randf_range(0.1, 0.6))
+		new_car.find_child("*_Model").color = Color.from_hsv(randf(), randf_range(0.2, 0.9), randf_range(0.1, 0.6))
 		new_car.get_node("Lights").turned_on = false # They turn on when someone drives
 		for model in new_car.find_children("*", "MeshInstance3D", true, false):
 			model.visibility_range_end = tree_view_distance # Not drawn far away, like the trees
 
-# The police car begins on the road that is furthest away from the players
-func place_police_car():
-	var start = _road_points[_start_point]
+# The police cars begin as far away as possible from the players and from each other
+func place_police_cars():
+	var taken_places = [_road_points[_start_point]]
+	for i in police_cars:
+		var new_car = police_car
+		if i > 0: # The first one is already in the forest
+			new_car = load(police_car.scene_file_path).instantiate()
+			new_car.name = "Police Car " + str(i + 1) # It has to have the same name for everyone
+			new_car.map = self
+			add_child(new_car)
+		var middle = get_furthest_middle(taken_places)
+		park(new_car, middle, -1, -2.0)
+		taken_places.append(_road_points[middle])
+
+# The middle of a road that is furthest from all the places
+func get_furthest_middle(places : Array) -> int:
 	var furthest = _road_middles[0]
+	var furthest_distance = 0.0
 	for middle in _road_middles:
-		if _road_points[middle].distance_to(start) > _road_points[furthest].distance_to(start):
+		var distance = INF
+		for place in places:
+			distance = min(distance, _road_points[middle].distance_to(place))
+		if distance > furthest_distance:
 			furthest = middle
-	park(police_car, furthest, -1, -2.0)
+			furthest_distance = distance
+	return furthest

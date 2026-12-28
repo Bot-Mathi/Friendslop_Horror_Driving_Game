@@ -40,6 +40,7 @@ var ground = GROUNDS["Dirt"] # The ground the wheel is on right now
 
 func _ready():
 	target_position = Vector3.DOWN * (spring_length + radius)
+	set_collision_mask_value(6, true) # The roots of the trees
 
 func _process(delta: float) -> void:
 	wheel_model.position.y = min(compression - spring_length, 0.0)

@@ -162,7 +162,7 @@ vehicle = NodePath("../../..")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Car_Model/Mount_Door_L/Door_L" unique_id=926851119 groups=["Chair", "Driver"]]
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Car_Model/Mount_Door_L/Door_L/StaticBody3D" unique_id=1557280641]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0673, 0.2436, -0.6889)
@@ -178,7 +178,7 @@ transform = Transform3D(1.3113414e-07, 0, -1, 0, 1, 0, 1, 0, 1.3113414e-07, 0.51
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Car_Model/Mount_Door_R/Door_R" unique_id=1254788274 groups=["Chair"]]
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Car_Model/Mount_Door_R/Door_R/StaticBody3D" unique_id=561576353]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.067, 0.244, -0.689)
@@ -262,7 +262,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -1.16)
 [node name="Handbrake" type="StaticBody3D" parent="." groups=["Handbrake"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.08)
 collision_layer = 2
-collision_mask = 2
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Handbrake"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -0.13)

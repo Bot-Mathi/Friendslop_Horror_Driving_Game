@@ -3,16 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnwpr76oh1b3k"
-path.s3tc="res://.godot/imported/leather_normal.png-562f9740cb84850fa561be6f262dbf28.s3tc.ctex"
+path.etc2="res://.godot/imported/leather_normal.png-562f9740cb84850fa561be6f262dbf28.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Textures/leather_normal.png"
-dest_files=["res://.godot/imported/leather_normal.png-562f9740cb84850fa561be6f262dbf28.s3tc.ctex"]
+dest_files=["res://.godot/imported/leather_normal.png-562f9740cb84850fa561be6f262dbf28.etc2.ctex"]
 
 [params]
 

@@ -29,7 +29,8 @@ const PARTS = {
 const LOOSE_PART = preload("res://Scenes/Car/Part.tscn")
 const OUTLINE = preload("res://Scenes/Car/Part_Outline.tres")
 
-@export var score_per_speed : float = 1.8 # Score for each m/s the car loses in the crash. 1.8 is half the speed in km/h
+@export var safe_speed : float = 14.0 # No parts fall off if the car loses less speed than this in the crash. 14 is 50 km/h
+@export var score_per_speed : float = 3.6 # Score for each m/s above safe_speed. 3.6 is 1 score for each km/h
 @export var max_lost_parts : int = 6 # The most parts one crash can throw off
 @export var side_speed : float = 3.0 # How fast the parts fly away from the car
 @export var up_speed : float = 3.0
@@ -68,7 +69,7 @@ func get_condition() -> float:
 # The Damage node calls this, only on the computer that moves the car.
 # The crash has a score, and random parts fly off until it is used up
 func crash(crash_speed : float, car_velocity : Vector3):
-	var score = crash_speed * score_per_speed
+	var score = (crash_speed - safe_speed) * score_per_speed
 	var lost_parts = 0
 	var random_parts = parts.duplicate()
 	random_parts.shuffle()

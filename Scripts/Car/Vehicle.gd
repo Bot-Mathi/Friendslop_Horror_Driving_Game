@@ -7,7 +7,7 @@ extends RigidBody3D
 const RADIANS_TO_RPM = 60.0 / TAU
 
 @export_group("Engine")
-@export var max_torque : float = 820.0
+@export var max_torque : float = 700.0
 @export var max_rpm : float = 7000.0
 @export var idle_rpm : float = 700.0
 @export var engine_drag : float = 0.009 # Slows the car down when you let go of the throttle
@@ -44,7 +44,7 @@ const RADIANS_TO_RPM = 60.0 / TAU
 @export var volume : float = 0.3 # Twice as loud with full throttle
 
 @export_group("Stability")
-@export var air_drag : float = 0.47
+@export var air_drag : float = 0.55
 @export var anti_spin : float = 60000.0
 
 @export_group("Multiplayer")

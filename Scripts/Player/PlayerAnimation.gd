@@ -2,7 +2,7 @@ extends Node
 
 # Picks the animation that fits what the player is doing.
 # On foot you only see your hands, and the body is just a shadow on the ground.
-# In the car, or when you are thrown out of it, you see your real body, but not your own head.
+# In the car, or when you are thrown out of it or caught by a policeman, you see your real body, but not your own head.
 # You always see the whole body of your friends
 
 const WALK_LENGTH = 4.2 # Walk and Run move you this many meters each time they play. It fits the head bob
@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 	_reach = move_toward(_reach, get_reach(), delta / REACH_TIME)
 	_head_turn = _head_turn.lerp(get_head_turn(), PLAYER.NETWORK_SMOOTHING * delta)
 
-	var on_foot = not PLAYER.driving and not PLAYER.is_down
+	var on_foot = not PLAYER.driving and not PLAYER.is_down and PLAYER.caught_by == null
 	var only_hands = on_foot and is_multiplayer_authority()
 	HANDS.visible = only_hands
 	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only_hands else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -50,6 +50,9 @@ func _process(delta: float) -> void:
 		if PLAYER.is_down:
 			BODY.global_rotation = Vector3(0, PLAYER._fly_yaw, 0)
 			lie_down()
+		elif PLAYER.caught_by != null:
+			BODY.rotation = Vector3.ZERO
+			BODY_ANIMATION.play("policeman_caught", BLEND_TIME)
 		else:
 			BODY.rotation = Vector3.ZERO
 			if PLAYER._held_door != null and not is_on_vespa():

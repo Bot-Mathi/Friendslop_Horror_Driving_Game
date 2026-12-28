@@ -3,16 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://r4vtg5a6jo5e"
-path.s3tc="res://.godot/imported/canvas_color.png-56262e584625f60dacf6c044c1e74879.s3tc.ctex"
+path.etc2="res://.godot/imported/canvas_color.png-56262e584625f60dacf6c044c1e74879.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Textures/canvas_color.png"
-dest_files=["res://.godot/imported/canvas_color.png-56262e584625f60dacf6c044c1e74879.s3tc.ctex"]
+dest_files=["res://.godot/imported/canvas_color.png-56262e584625f60dacf6c044c1e74879.etc2.ctex"]
 
 [params]
 

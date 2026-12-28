@@ -3,16 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtyqgmaf0fygn"
-path.s3tc="res://.godot/imported/wool_red_color.png-b4ecd4ac6cda616ce5d0a5f128825fbe.s3tc.ctex"
+path.etc2="res://.godot/imported/wool_red_color.png-b4ecd4ac6cda616ce5d0a5f128825fbe.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Textures/wool_red_color.png"
-dest_files=["res://.godot/imported/wool_red_color.png-b4ecd4ac6cda616ce5d0a5f128825fbe.s3tc.ctex"]
+dest_files=["res://.godot/imported/wool_red_color.png-b4ecd4ac6cda616ce5d0a5f128825fbe.etc2.ctex"]
 
 [params]
 

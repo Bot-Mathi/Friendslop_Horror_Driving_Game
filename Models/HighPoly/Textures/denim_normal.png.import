@@ -3,16 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3dkien0m1yq1"
-path.s3tc="res://.godot/imported/denim_normal.png-8e08b8b79b02624724721e617395b1b8.s3tc.ctex"
+path.etc2="res://.godot/imported/denim_normal.png-8e08b8b79b02624724721e617395b1b8.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Textures/denim_normal.png"
-dest_files=["res://.godot/imported/denim_normal.png-8e08b8b79b02624724721e617395b1b8.s3tc.ctex"]
+dest_files=["res://.godot/imported/denim_normal.png-8e08b8b79b02624724721e617395b1b8.etc2.ctex"]
 
 [params]
 

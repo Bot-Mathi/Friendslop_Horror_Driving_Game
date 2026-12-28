@@ -12,7 +12,17 @@ extends Node3D
 func _ready():
 	Network.everyone_loaded.connect(add_players)
 	multiplayer.peer_disconnected.connect(remove_player)
-	Network.finished_loading.rpc_id(1)
+	Network.finished_loading.rpc_id(1, get_map_check())
+
+# A number that is only the same if everyone has the same trees and cars.
+# The height of the trees is not used, because it can be a tiny bit different on another computer
+func get_map_check() -> int:
+	var things = []
+	for tree in get_tree().get_nodes_in_group("Tree"):
+		things.append(Vector2(tree.position.x, tree.position.z))
+	for car in get_tree().get_nodes_in_group("Car"):
+		things.append(car.scene_file_path) # Which kind of car it is
+	return hash(things)
 
 func add_players():
 	var ids = Network.get_players()
