@@ -2,13 +2,18 @@ extends Node
 
 # Picks the animation that fits what the player is doing.
 # On foot you only see your hands, and the body is just a shadow on the ground.
-# In the car, or when you are thrown out of it, you see your real body, but not your own head
+# In the car, or when you are thrown out of it, you see your real body, but not your own head.
+# You always see the whole body of your friends
 
 const WALK_LENGTH = 4.2 # Walk and Run move you this many meters each time they play. It fits the head bob
 const BLEND_TIME = 0.2 # Seconds it takes to change from one animation to the next
 const REACH_TIME = 0.6 # Seconds the hand needs from the wheel to the handbrake when you look quickly. Higher is slower
+const MAX_HEAD_PITCH = 50.0 # How many degrees your friends' heads turn up and down
+const MAX_HEAD_YAW = 75.0 # The same, but to the sides
+const VESPA_ANIMATIONS = preload("res://Scenes/Player/VespaAnimations.tres")
 
 var _reach : float = 0.0 # 0 is the right hand on the wheel, 1 is on the handbrake
+var _head_turn : Vector3 # Which way the head is turned. x is up and down, and y is to the sides
 
 @onready var PLAYER = get_parent()
 @onready var BODY = $"../Body"
@@ -20,26 +25,32 @@ var _reach : float = 0.0 # 0 is the right hand on the wheel, 1 is on the handbra
 @onready var HANDS_ANIMATION = $"../Neck/Camera3D/Hands/AnimationPlayer"
 
 func _ready():
-	HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	if is_multiplayer_authority():
+		HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	BODY_ANIMATION.add_animation_library("Vespa", VESPA_ANIMATIONS)
 	BODY_ANIMATION.mixer_applied.connect(move_to_handbrake) # Runs each time the animation has moved the body
+	if not is_multiplayer_authority():
+		BODY_ANIMATION.mixer_applied.connect(turn_head) # You can't see your own head, so only your friends need this
 
 func _process(delta: float) -> void:
 	_reach = move_toward(_reach, get_reach(), delta / REACH_TIME)
+	_head_turn = _head_turn.lerp(get_head_turn(), PLAYER.NETWORK_SMOOTHING * delta)
 
 	var on_foot = not PLAYER.driving and not PLAYER.is_down
-	HANDS.visible = on_foot
+	var only_hands = on_foot and is_multiplayer_authority()
+	HANDS.visible = only_hands
+	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only_hands else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if on_foot:
-		BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		BODY.global_rotation = Vector3(0, PLAYER._relative_yaw, 0)
+		var yaw = lerp_angle(BODY.global_rotation.y, PLAYER._relative_yaw, PLAYER.NETWORK_SMOOTHING * delta)
+		BODY.global_rotation = Vector3(0, yaw, 0)
 		walk()
 	else:
-		BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if PLAYER.is_down:
 			BODY.global_rotation = Vector3(0, PLAYER._fly_yaw, 0)
 			lie_down()
 		else:
 			BODY.rotation = Vector3.ZERO
-			if PLAYER._held_door != null:
+			if PLAYER._held_door != null and not is_on_vespa():
 				climb(BODY_ANIMATION, "GetOut")
 			else:
 				sit()
@@ -56,7 +67,7 @@ func walk():
 	var animation_speed = 1.0
 	if animation == "Walk" or animation == "Run":
 		animation_speed = speed / WALK_LENGTH
-		if Input.get_axis("forward", "back") > 0:
+		if PLAYER.velocity.rotated(Vector3.UP, -PLAYER._relative_yaw).z > 0.5: # More than 0 is backwards
 			animation_speed *= -1
 	if PLAYER._held_door != null:
 		climb(HANDS_ANIMATION, "GetIn")
@@ -79,31 +90,40 @@ func lie_down():
 	if PLAYER._lying < 1:
 		BODY_ANIMATION.play("StandUp", BLEND_TIME)
 		BODY_ANIMATION.seek((1 - PLAYER._lying) * PLAYER.STAND_UP_TIME)
-	elif PLAYER.is_on_floor() or BODY_ANIMATION.current_animation == "Lie": # Stay down when you have landed
+	elif PLAYER._has_landed:
 		BODY_ANIMATION.play("Lie", BLEND_TIME)
 	else:
 		BODY_ANIMATION.play("Fly", BLEND_TIME)
 
 func sit():
 	# Let the crash finish before the hands go back to the wheel
-	if BODY_ANIMATION.current_animation == "Crash":
+	if is_crashing():
 		return
 
+	var vehicle = "Vespa/" if is_on_vespa() else "" # The Vespa has its own animations with the same names
 	if PLAYER.is_driver:
 		# The speed is 0, because the steering wheel decides the time
-		BODY_ANIMATION.play("Drive", BLEND_TIME, 0)
+		BODY_ANIMATION.play(vehicle + "Drive", BLEND_TIME, 0)
 		BODY_ANIMATION.seek(get_steering_time())
 	else:
-		BODY_ANIMATION.play("Sit", BLEND_TIME)
+		BODY_ANIMATION.play(vehicle + "Sit", BLEND_TIME)
+
+func is_on_vespa() -> bool:
+	return PLAYER.driving and PLAYER.car.is_in_group("Vespa")
+
+func is_crashing() -> bool:
+	return BODY_ANIMATION.current_animation.contains("Crash")
 
 # Drive, HandbrakeOn and HandbrakeOff are 2 seconds long.
 # 0 is all the way to the left, 1 is straight, and 2 is all the way to the right
 func get_steering_time() -> float:
-	return 1 - PLAYER.car.STEERING_WHEEL.rotation_degrees.z / PLAYER.car.max_wheel_turn
+	return 1 - PLAYER.car.wheel_turn
 
 # How far the right hand should be on the way from the wheel to the handbrake
 func get_reach() -> float:
-	if not PLAYER.driving or not PLAYER.is_driver or PLAYER._held_door != null or BODY_ANIMATION.current_animation == "Crash":
+	if not PLAYER.driving or not PLAYER.is_driver or PLAYER._held_door != null or is_crashing():
+		return 0.0
+	if is_on_vespa(): # It has no lever
 		return 0.0
 	if PLAYER.car.handbrake_held:
 		return 1.0
@@ -132,6 +152,25 @@ func move_to_handbrake():
 			var pose = off_pose.slerp(on_pose, lever_on)
 			SKELETON.set_bone_pose_rotation(bone, SKELETON.get_bone_pose_rotation(bone).slerp(pose, _reach))
 
+# The way the player is looking, compared to the body
+func get_head_turn() -> Vector3:
+	if PLAYER.is_down:
+		return Vector3.ZERO
+	var pitch = clamp(PLAYER._relative_pitch, deg_to_rad(-MAX_HEAD_PITCH), deg_to_rad(MAX_HEAD_PITCH))
+	var yaw = 0.0 # On foot the whole body turns, so the head only has to look up and down
+	if PLAYER.driving:
+		yaw = clamp(PLAYER._relative_yaw, deg_to_rad(-MAX_HEAD_YAW), deg_to_rad(MAX_HEAD_YAW))
+	return Vector3(pitch, yaw, 0)
+
+# Turns the head after the animation has placed it
+func turn_head():
+	var bone = SKELETON.find_bone("Head")
+	var pose = SKELETON.get_bone_pose_rotation(bone)
+	SKELETON.set_bone_pose_rotation(bone, pose * Quaternion.from_euler(_head_turn))
+
 # The hands go up in front of your face when the car hits something
 func crash():
-	BODY_ANIMATION.play("Crash", 0.05)
+	var animation = "Crash"
+	if is_on_vespa():
+		animation = "Vespa/CrashDriver" if PLAYER.is_driver else "Vespa/CrashPassenger"
+	BODY_ANIMATION.play(animation, 0.05)

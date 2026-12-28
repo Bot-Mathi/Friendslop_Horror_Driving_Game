@@ -108,7 +108,7 @@ func get_tire_force(ground_point : Vector3, weight : float, delta : float) -> Ve
 	force.y *= ground.forward_grip
 
 	# Never push more than it takes to stop the slip, or the car starts to shake
-	var max_side_force = abs(side_speed) * CAR.mass / 4 / delta
+	var max_side_force = abs(side_speed) * CAR.mass / CAR.WHEELS.size() / delta
 	var max_forward_force = abs(slip_speed) * spin_weight / (radius * radius * delta)
 	# Hold the car still when it is parked with the brakes on
 	if spin == 0.0 and abs(forward_speed) < 1.0:

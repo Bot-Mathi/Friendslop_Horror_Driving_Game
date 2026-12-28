@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Vehicles/Car.glb" id="1_car"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Vehicles/Vespa.glb" id="2_vespa"]
 [ext_resource type="Script" path="res://Scripts/Car/PaintColor.gd" id="0_paint"]
+[ext_resource type="Script" path="res://Scripts/Car/Speedometer.gd" id="0_speed"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Battery.glb" id="3_part"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Door_L.glb" id="4_part"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Door_R.glb" id="5_part"]
@@ -13,9 +14,10 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Number_Plate.glb" id="10_part"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Radiator.glb" id="11_part"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Side_Mirror.glb" id="12_part"]
-[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/SteeringWheel.glb" id="13_part"]
-[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wheel.glb" id="14_part"]
-[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wiper.glb" id="15_part"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Speedometer.glb" id="13_part"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/SteeringWheel.glb" id="14_part"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wheel.glb" id="15_part"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wiper.glb" id="16_part"]
 
 [node name="New_Models" type="Node3D"]
 
@@ -30,11 +32,14 @@ script = ExtResource("0_paint")
 
 [node name="Radiator" parent="Car/Mount_Radiator" instance=ExtResource("11_part")]
 
-[node name="SteeringWheel" parent="Car/Mount_SteeringWheel" instance=ExtResource("13_part")]
+[node name="SteeringWheel" parent="Car/Mount_SteeringWheel" instance=ExtResource("14_part")]
+
+[node name="Speedometer" parent="Car/Mount_Speedometer" instance=ExtResource("13_part")]
+script = ExtResource("0_speed")
 
 [node name="Horn" parent="Car/Mount_Horn" instance=ExtResource("9_part")]
 
-[node name="Wiper" parent="Car/Mount_Wiper" instance=ExtResource("15_part")]
+[node name="Wiper" parent="Car/Mount_Wiper" instance=ExtResource("16_part")]
 
 [node name="Number_Plate" parent="Car/Mount_Number_Plate" instance=ExtResource("10_part")]
 
@@ -44,9 +49,9 @@ script = ExtResource("0_paint")
 
 [node name="Side_Mirror" parent="Car/Mount_Side_Mirror_L" instance=ExtResource("12_part")]
 
-[node name="Wheel" parent="Car/Mount_Wheel_Front_L" instance=ExtResource("14_part")]
+[node name="Wheel" parent="Car/Mount_Wheel_Front_L" instance=ExtResource("15_part")]
 
-[node name="Wheel" parent="Car/Mount_Wheel_Back_L" instance=ExtResource("14_part")]
+[node name="Wheel" parent="Car/Mount_Wheel_Back_L" instance=ExtResource("15_part")]
 
 [node name="Door_R" parent="Car/Mount_Door_R" instance=ExtResource("5_part")]
 
@@ -54,9 +59,9 @@ script = ExtResource("0_paint")
 
 [node name="Side_Mirror" parent="Car/Mount_Side_Mirror_R" instance=ExtResource("12_part")]
 
-[node name="Wheel" parent="Car/Mount_Wheel_Front_R" instance=ExtResource("14_part")]
+[node name="Wheel" parent="Car/Mount_Wheel_Front_R" instance=ExtResource("15_part")]
 
-[node name="Wheel" parent="Car/Mount_Wheel_Back_R" instance=ExtResource("14_part")]
+[node name="Wheel" parent="Car/Mount_Wheel_Back_R" instance=ExtResource("15_part")]
 
 [node name="Vespa" parent="." instance=ExtResource("2_vespa")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0.9)
@@ -74,15 +79,18 @@ script = ExtResource("0_paint")
 
 [node name="Number_Plate" parent="Vespa/Mount_Number_Plate" instance=ExtResource("10_part")]
 
-[node name="Wheel" parent="Vespa/Mount_Wheel_Back" instance=ExtResource("14_part")]
+[node name="Wheel" parent="Vespa/Mount_Wheel_Back" instance=ExtResource("15_part")]
 
-[node name="Wheel" parent="Vespa/Fork/Mount_Wheel_Front" instance=ExtResource("14_part")]
+[node name="Wheel" parent="Vespa/Fork/Mount_Wheel_Front" instance=ExtResource("15_part")]
 
-[node name="SteeringWheel" parent="Vespa/Fork/Mount_SteeringWheel" instance=ExtResource("13_part")]
+[node name="SteeringWheel" parent="Vespa/Fork/Mount_SteeringWheel" instance=ExtResource("14_part")]
+
+[node name="Speedometer" parent="Vespa/Fork/Mount_Speedometer" instance=ExtResource("13_part")]
+script = ExtResource("0_speed")
 
 [node name="Headlight" parent="Vespa/Fork/Mount_Headlight" instance=ExtResource("7_part")]
 
-[node name="Wiper" parent="Vespa/Fork/Mount_Wiper" instance=ExtResource("15_part")]
+[node name="Wiper" parent="Vespa/Fork/Mount_Wiper" instance=ExtResource("16_part")]
 
 [node name="Side_Mirror" parent="Vespa/Fork/Mount_Side_Mirror_L" instance=ExtResource("12_part")]
 

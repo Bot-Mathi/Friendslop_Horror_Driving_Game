@@ -19,11 +19,15 @@ var _is_big : bool = false # The big map shows the entire forest
 var _small_rect : Rect2 # Where the small map is, so we can put it back
 
 @onready var PLAYER = owner # The player scene this map is inside
-@onready var MAP = PLAYER.get_node("../Map")
+@onready var MAP = PLAYER.get_node("../../Map")
 @onready var PICTURE = $SubViewport
 @onready var CAMERA = $SubViewport/Camera3D
 
 func _ready():
+	if not is_multiplayer_authority():
+		queue_free() # You only need your own map, not the ones your friends have
+		return
+
 	CAMERA.position = Vector3.UP * CAMERA_HEIGHT
 	CAMERA.size = MAP.map_length
 	PICTURE.size = Vector2(MAP.map_width, MAP.map_length) * get_pixels_per_meter()

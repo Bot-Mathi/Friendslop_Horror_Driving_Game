@@ -21,6 +21,8 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/SteeringWheel.glb" id="27_steeringwheel"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wheel.glb" id="28_wheel"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wiper.glb" id="29_wiper"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Speedometer.glb" id="30_speedometer"]
+[ext_resource type="Script" path="res://Scripts/Car/Speedometer.gd" id="31_speedometer"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -38,6 +40,74 @@ size = Vector3(0.24, 0.45, 0.5)
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_car"]
 friction = 0.3
 
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_car"]
+properties/0/path = NodePath(".:network_position")
+properties/0/spawn = false
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:network_rotation")
+properties/1/spawn = false
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:network_velocity")
+properties/2/spawn = false
+properties/2/replication_mode = 1
+properties/3/path = NodePath(".:network_spin")
+properties/3/spawn = false
+properties/3/replication_mode = 1
+properties/4/path = NodePath(".:steering")
+properties/4/spawn = false
+properties/4/replication_mode = 1
+properties/5/path = NodePath(".:throttle")
+properties/5/spawn = false
+properties/5/replication_mode = 1
+properties/6/path = NodePath(".:rpm")
+properties/6/spawn = false
+properties/6/replication_mode = 1
+properties/7/path = NodePath(".:handbrake_held")
+properties/7/spawn = false
+properties/7/replication_mode = 1
+properties/8/path = NodePath("Front_Left:rotation")
+properties/8/spawn = false
+properties/8/replication_mode = 1
+properties/9/path = NodePath("Front_Right:rotation")
+properties/9/spawn = false
+properties/9/replication_mode = 1
+properties/10/path = NodePath("Front_Left:spin")
+properties/10/spawn = false
+properties/10/replication_mode = 1
+properties/11/path = NodePath("Front_Left:compression")
+properties/11/spawn = false
+properties/11/replication_mode = 1
+properties/12/path = NodePath("Front_Left:is_slipping")
+properties/12/spawn = false
+properties/12/replication_mode = 1
+properties/13/path = NodePath("Front_Right:spin")
+properties/13/spawn = false
+properties/13/replication_mode = 1
+properties/14/path = NodePath("Front_Right:compression")
+properties/14/spawn = false
+properties/14/replication_mode = 1
+properties/15/path = NodePath("Front_Right:is_slipping")
+properties/15/spawn = false
+properties/15/replication_mode = 1
+properties/16/path = NodePath("Back_Left:spin")
+properties/16/spawn = false
+properties/16/replication_mode = 1
+properties/17/path = NodePath("Back_Left:compression")
+properties/17/spawn = false
+properties/17/replication_mode = 1
+properties/18/path = NodePath("Back_Left:is_slipping")
+properties/18/spawn = false
+properties/18/replication_mode = 1
+properties/19/path = NodePath("Back_Right:spin")
+properties/19/spawn = false
+properties/19/replication_mode = 1
+properties/20/path = NodePath("Back_Right:compression")
+properties/20/spawn = false
+properties/20/replication_mode = 1
+properties/21/path = NodePath("Back_Right:is_slipping")
+properties/21/spawn = false
+properties/21/replication_mode = 1
+
 [node name="Car" type="RigidBody3D" unique_id=1390970937 groups=["Car"]]
 collision_layer = 9
 mass = 1746.0
@@ -45,6 +115,8 @@ inertia = Vector3(3758, 2648, 2269)
 center_of_mass_mode = 1
 center_of_mass = Vector3(0, 0.18, -0.047)
 physics_material_override = SubResource("PhysicsMaterial_car")
+freeze_mode = 1
+freeze = true
 script = ExtResource("1_02hxf")
 torque_curve = SubResource("Curve_bt7kc")
 
@@ -61,6 +133,10 @@ script = ExtResource("16_paint")
 [node name="Radiator" parent="Car_Model/Mount_Radiator" instance=ExtResource("25_radiator")]
 
 [node name="SteeringWheel" parent="Car_Model/Mount_SteeringWheel" instance=ExtResource("27_steeringwheel")]
+
+[node name="Speedometer" parent="Car_Model/Mount_Speedometer" node_paths=PackedStringArray("vehicle") instance=ExtResource("30_speedometer")]
+script = ExtResource("31_speedometer")
+vehicle = NodePath("../../..")
 
 [node name="Horn" parent="Car_Model/Mount_Horn" instance=ExtResource("23_horn")]
 
@@ -150,7 +226,7 @@ shape = SubResource("BoxShape3D_fbuiu")
 
 [node name="BushDetector" type="Area3D" parent="."]
 collision_layer = 0
-collision_mask = 16
+collision_mask = 20
 monitorable = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="BushDetector"]
@@ -162,6 +238,11 @@ stream = ExtResource("10_2q5ox")
 autoplay = true
 
 [node name="Smoke" parent="." unique_id=501628655 instance=ExtResource("11_ynajl")]
+
+[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.05
+replication_config = SubResource("SceneReplicationConfig_car")
+public_visibility = false
 
 [node name="Damage" type="Node" parent="."]
 script = ExtResource("12_damage")
@@ -194,5 +275,6 @@ spot_angle = 28.0
 spot_angle_attenuation = 0.7
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
+[connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]
 
 [editable path="Car_Model"]

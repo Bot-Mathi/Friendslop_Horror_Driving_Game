@@ -13,7 +13,10 @@ var _leaf_timer : float = 0.0
 
 func _process(delta: float) -> void:
 	# Follow the camera, so there is always mist around the player
-	global_position = get_viewport().get_camera_3d().global_position
+	var camera = get_viewport().get_camera_3d()
+	if camera == null: # The players are not here yet
+		return
+	global_position = camera.global_position
 
 	_leaf_timer += delta * leaves_per_second
 	while _leaf_timer > 1:

@@ -1,0 +1,256 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/Vespa.gd" id="vespa_script"]
+[ext_resource type="Script" uid="uid://c535jvdt6hxct" path="res://Scripts/Car/wheel.gd" id="wheel_script"]
+[ext_resource type="AudioStream" uid="uid://dcq10hcl3mrff" path="res://Sounds/Engine.wav" id="engine_sound"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Smoke.tscn" id="smoke"]
+[ext_resource type="Script" path="res://Scripts/Car/CarDamage.gd" id="damage"]
+[ext_resource type="Script" path="res://Scripts/Car/PaintColor.gd" id="paint"]
+[ext_resource type="Script" path="res://Scripts/Car/Speedometer.gd" id="speedometer_script"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Vehicles/Vespa.glb" id="vespa"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Engine.glb" id="engine"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Battery.glb" id="battery"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Headlight.glb" id="headlight"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Hood.glb" id="hood"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Horn.glb" id="horn"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Number_Plate.glb" id="number_plate"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Radiator.glb" id="radiator"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Side_Mirror.glb" id="side_mirror"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Speedometer.glb" id="speedometer"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/SteeringWheel.glb" id="steeringwheel"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wheel.glb" id="wheel"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wiper.glb" id="wiper"]
+
+[sub_resource type="Curve" id="TorqueCurve"]
+_data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="BoxShape3D" id="Body"]
+size = Vector3(0.42, 0.75, 1.5)
+
+[sub_resource type="BoxShape3D" id="BushDetector"]
+size = Vector3(0.7, 1.2, 1.7)
+
+[sub_resource type="BoxShape3D" id="DriverSeat"]
+size = Vector3(0.6, 1.1, 1.1)
+
+[sub_resource type="BoxShape3D" id="PassengerSeat"]
+size = Vector3(0.6, 0.9, 0.65)
+
+[sub_resource type="PhysicsMaterial" id="Slippery"]
+friction = 0.3
+
+[sub_resource type="SceneReplicationConfig" id="Replication"]
+properties/0/path = NodePath(".:network_position")
+properties/0/spawn = false
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:network_rotation")
+properties/1/spawn = false
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:network_velocity")
+properties/2/spawn = false
+properties/2/replication_mode = 1
+properties/3/path = NodePath(".:network_spin")
+properties/3/spawn = false
+properties/3/replication_mode = 1
+properties/4/path = NodePath(".:steering")
+properties/4/spawn = false
+properties/4/replication_mode = 1
+properties/5/path = NodePath(".:throttle")
+properties/5/spawn = false
+properties/5/replication_mode = 1
+properties/6/path = NodePath(".:rpm")
+properties/6/spawn = false
+properties/6/replication_mode = 1
+properties/7/path = NodePath(".:handbrake_held")
+properties/7/spawn = false
+properties/7/replication_mode = 1
+properties/8/path = NodePath("Front:rotation")
+properties/8/spawn = false
+properties/8/replication_mode = 1
+properties/9/path = NodePath("Front:spin")
+properties/9/spawn = false
+properties/9/replication_mode = 1
+properties/10/path = NodePath("Front:compression")
+properties/10/spawn = false
+properties/10/replication_mode = 1
+properties/11/path = NodePath("Front:is_slipping")
+properties/11/spawn = false
+properties/11/replication_mode = 1
+properties/12/path = NodePath("Back:spin")
+properties/12/spawn = false
+properties/12/replication_mode = 1
+properties/13/path = NodePath("Back:compression")
+properties/13/spawn = false
+properties/13/replication_mode = 1
+properties/14/path = NodePath("Back:is_slipping")
+properties/14/spawn = false
+properties/14/replication_mode = 1
+
+[node name="Vespa" type="RigidBody3D" groups=["Car", "Vespa"]]
+collision_layer = 9
+mass = 200.0
+inertia = Vector3(60, 100, 30)
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.25, 0)
+physics_material_override = SubResource("Slippery")
+freeze_mode = 1
+freeze = true
+script = ExtResource("vespa_script")
+max_torque = 24.0
+engine_drag = 0.0002
+torque_curve = SubResource("TorqueCurve")
+gear_ratios = Array[float]([3.2, 2.0, 1.4, 1.0])
+reverse_ratio = 6.0
+final_drive = 5.0
+front_brake_torque = 170.0
+rear_brake_torque = 110.0
+handbrake_torque = 250.0
+handbrake_front_torque = 60.0
+max_steering_angle = 30.0
+steering_speed = 30.0
+high_speed_steering = 0.7
+countersteer_assist = 0.0
+volume = 0.2
+air_drag = 0.25
+anti_spin = 3000.0
+
+[node name="Vespa_Model" parent="." instance=ExtResource("vespa")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+script = ExtResource("paint")
+
+[node name="Engine" parent="Vespa_Model/Mount_Engine" instance=ExtResource("engine")]
+
+[node name="Battery" parent="Vespa_Model/Mount_Battery" instance=ExtResource("battery")]
+
+[node name="Hood" parent="Vespa_Model/Mount_Hood" instance=ExtResource("hood")]
+
+[node name="Radiator" parent="Vespa_Model/Mount_Radiator" instance=ExtResource("radiator")]
+
+[node name="Horn" parent="Vespa_Model/Mount_Horn" instance=ExtResource("horn")]
+
+[node name="Number_Plate" parent="Vespa_Model/Mount_Number_Plate" instance=ExtResource("number_plate")]
+
+[node name="Suspension" type="Node3D" parent="Vespa_Model/Mount_Wheel_Back"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.10, 0)
+
+[node name="Wheel" parent="Vespa_Model/Mount_Wheel_Back/Suspension" instance=ExtResource("wheel")]
+
+[node name="Suspension" type="Node3D" parent="Vespa_Model/Fork/Mount_Wheel_Front"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.10, 0)
+
+[node name="Wheel" parent="Vespa_Model/Fork/Mount_Wheel_Front/Suspension" instance=ExtResource("wheel")]
+
+[node name="SteeringWheel" parent="Vespa_Model/Fork/Mount_SteeringWheel" instance=ExtResource("steeringwheel")]
+
+[node name="Speedometer" parent="Vespa_Model/Fork/Mount_Speedometer" node_paths=PackedStringArray("vehicle") instance=ExtResource("speedometer")]
+script = ExtResource("speedometer_script")
+vehicle = NodePath("../../../..")
+
+[node name="Headlight" parent="Vespa_Model/Fork/Mount_Headlight" instance=ExtResource("headlight")]
+
+[node name="Wiper" parent="Vespa_Model/Fork/Mount_Wiper" instance=ExtResource("wiper")]
+
+[node name="Side_Mirror" parent="Vespa_Model/Fork/Mount_Side_Mirror_L" instance=ExtResource("side_mirror")]
+
+[node name="Side_Mirror" parent="Vespa_Model/Fork/Mount_Side_Mirror_R" instance=ExtResource("side_mirror")]
+
+[node name="Headlight_Light" type="SpotLight3D" parent="Vespa_Model/Fork"]
+transform = Transform3D(-1, 0, 0, 0, 0.9986, -0.0523, 0, -0.0523, -0.9986, 0, 0.05, 0.2)
+light_color = Color(1, 0.93, 0.78, 1)
+light_energy = 40.0
+spot_range = 45.0
+spot_angle = 28.0
+spot_angle_attenuation = 0.7
+
+[node name="Front" type="RayCast3D" parent="." node_paths=PackedStringArray("wheel_model", "opposite_wheel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.31, -0.62)
+script = ExtResource("wheel_script")
+wheel_model = NodePath("../Vespa_Model/Fork/Mount_Wheel_Front/Suspension/Wheel")
+opposite_wheel = NodePath(".")
+radius = 0.21
+spring_length = 0.15
+spring_strength = 20000.0
+spring_damping = 1500.0
+anti_roll = 0.0
+spin_weight = 0.5
+
+[node name="Back" type="RayCast3D" parent="." node_paths=PackedStringArray("wheel_model", "opposite_wheel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.31, 0.58)
+script = ExtResource("wheel_script")
+wheel_model = NodePath("../Vespa_Model/Mount_Wheel_Back/Suspension/Wheel")
+opposite_wheel = NodePath(".")
+radius = 0.21
+spring_length = 0.15
+spring_strength = 20000.0
+spring_damping = 1500.0
+anti_roll = 0.0
+spin_weight = 0.5
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.63, 0.1)
+shape = SubResource("Body")
+
+[node name="BushDetector" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 20
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BushDetector"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("BushDetector")
+
+[node name="EngineSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("engine_sound")
+autoplay = true
+
+[node name="Smoke" parent="." instance=ExtResource("smoke")]
+
+[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.05
+replication_config = SubResource("Replication")
+public_visibility = false
+
+[node name="Damage" type="Node" parent="."]
+script = ExtResource("damage")
+throw_out_speed = 8.3
+
+[node name="Seats" type="Node3D" parent="."]
+
+[node name="Driver" type="Node3D" parent="Seats"]
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Seats/Driver" groups=["Chair", "Driver"]]
+collision_layer = 2
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Seats/Driver/StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, -0.25)
+shape = SubResource("DriverSeat")
+
+[node name="seat_pos" type="Marker3D" parent="Seats/Driver"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.2)
+
+[node name="out_of_car_pos" type="Marker3D" parent="Seats/Driver"]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.9, 0, 0.2)
+
+[node name="Passenger" type="Node3D" parent="Seats"]
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Seats/Passenger" groups=["Chair"]]
+collision_layer = 2
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Seats/Passenger/StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0.625)
+shape = SubResource("PassengerSeat")
+
+[node name="seat_pos" type="Marker3D" parent="Seats/Passenger"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.05, 0.62)
+
+[node name="out_of_car_pos" type="Marker3D" parent="Seats/Passenger"]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.9, 0, 0.62)
+
+[connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
+[connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]
+[connection signal="big_crash" from="Damage" to="." method="_on_damage_big_crash"]
+
+[editable path="Vespa_Model"]

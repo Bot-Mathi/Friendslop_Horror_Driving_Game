@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Models/HighPoly/GasStation/GasStation_Wooden.glb" id="model"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/CashRegister.tscn" id="CashRegister"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/Door_Wood.tscn" id="Door_Wood"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/GasPump.tscn" id="GasPump"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="marker"]
+
+[sub_resource type="StandardMaterial3D" id="GlowingGlass"]
+albedo_color = Color(1, 0.62, 0.3, 1)
+emission_enabled = true
+emission = Color(1, 0.62, 0.3, 1)
+emission_energy_multiplier = 3.0
+
+[node name="GasStation_Wooden" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Building" parent="Model" index="0"]
+visibility_range_end = 100.0
+
+[node name="Windows" parent="Model" index="1"]
+visibility_range_end = 100.0
+
+[node name="Lamp" parent="Model" index="2"]
+material_override = SubResource("GlowingGlass")
+visibility_range_end = 100.0
+
+[node name="Pump1" parent="." instance=ExtResource("GasPump")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0.11, -4.15)
+
+[node name="Pump2" parent="." instance=ExtResource("GasPump")]
+transform = Transform3D(0.9889, -0.0518, -0.1392, 0.0523, 0.9986, 0, 0.139, -0.0073, 0.9903, -0.95, 0.11, -4.15)
+
+[node name="CashRegister" parent="." instance=ExtResource("CashRegister")]
+transform = Transform3D(0.1045, 0, 0.9945, 0, 1, 0, -0.9945, 0, 0.1045, -2.5, 1.055, 5)
+
+[node name="ShopDoor" parent="." instance=ExtResource("Door_Wood")]
+transform = Transform3D(-0.1045, 0, 0.9945, 0, 1, 0, -0.9945, 0, -0.1045, 0.46, 0.06, 2.6)
+
+[node name="ShedDoor" parent="." instance=ExtResource("Door_Wood")]
+transform = Transform3D(-0.1391, 0.0049, 0.9903, 0.0349, 0.9994, 0, -0.9897, 0.0346, -0.1392, -5.24, 0.06, 3.5)
+
+[node name="OilLamp" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.36, -1.4)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 2.5
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 7.0
+
+[node name="MapMarker" parent="." instance=ExtResource("marker")]
+color = Color(1, 0.85, 0.2, 1)
+text = "Gas"
+
+[editable path="Model"]

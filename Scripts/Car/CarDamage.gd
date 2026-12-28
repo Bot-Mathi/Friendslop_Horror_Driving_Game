@@ -2,6 +2,7 @@ extends Node
 
 # The car gets damaged when it crashes. The faster the crash, the more damage.
 # Speeds are in meters per second. Multiply by 3.6 to get km/h.
+# Only the computer that moves the car looks for crashes, and then it tells everyone
 
 signal crash(crash_speed : float) # Every crash that damages the car
 signal big_crash(crash_velocity : Vector3) # Throws everyone out of the car
@@ -18,6 +19,10 @@ var _last_velocity : Vector3
 @onready var health : float = max_health
 
 func _physics_process(_delta: float) -> void:
+	if not is_multiplayer_authority() or CAR.freeze:
+		_last_velocity = CAR.network_velocity # So it is ready if you become the driver
+		return
+
 	# Brakes and tires slow the car down a little at a time.
 	# So when it loses a lot of speed all at once, it has hit something
 	var lost_velocity = _last_velocity - CAR.linear_velocity
@@ -25,14 +30,25 @@ func _physics_process(_delta: float) -> void:
 	var crash_speed = lost_velocity.length()
 
 	if crash_speed > safe_speed:
-		take_damage((crash_speed - safe_speed) * damage_per_speed)
-		crash.emit(crash_speed)
-	# Only throw people out if the car lost more than half its speed, and not when it just scrapes a tree
-	var speed = _last_velocity.length()
-	if speed > throw_out_speed and crash_speed > speed / 2:
-		big_crash.emit(_last_velocity)
+		has_crashed.rpc(crash_speed)
+	# People fly the way they were driving. If something hit them while they stood still, they fly the way it pushed them
+	var velocity = _last_velocity
+	if CAR.linear_velocity.length() > velocity.length():
+		velocity = CAR.linear_velocity
+	# Only throw people out if more than half of the speed changed, and not when it just scrapes a tree
+	if velocity.length() > throw_out_speed and crash_speed > velocity.length() / 2:
+		has_crashed_hard.rpc(velocity)
 
 	_last_velocity = CAR.linear_velocity
+
+@rpc("call_local")
+func has_crashed(crash_speed : float):
+	take_damage((crash_speed - safe_speed) * damage_per_speed)
+	crash.emit(crash_speed)
+
+@rpc("call_local")
+func has_crashed_hard(crash_velocity : Vector3):
+	big_crash.emit(crash_velocity)
 
 func take_damage(damage : float):
 	health = max(health - damage, 0.0)

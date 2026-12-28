@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/Forest/Ambience.tscn" id="ambience"]
 [ext_resource type="PackedScene" path="res://Scenes/Props/Bush.tscn" id="bush"]
 [ext_resource type="PackedScene" uid="uid://cw735aynu8yq6" path="res://Scenes/Car/Car.tscn" id="car"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Vespa.tscn" id="vespa"]
 [ext_resource type="PackedScene" uid="uid://c32u3abdtg02u" path="res://Models/HighPoly/Trees/Pine_Crooked.glb" id="crooked"]
 [ext_resource type="PackedScene" uid="uid://j7qy0w686qrd" path="res://Models/HighPoly/Trees/Pine_Dead.glb" id="dead"]
 [ext_resource type="PackedScene" path="res://Scenes/Props/Fence.tscn" id="fence"]
@@ -11,7 +12,9 @@
 [ext_resource type="Shader" uid="uid://cm4cr1thi6avo" path="res://Shaders/foliage.gdshader" id="foliage_shader"]
 [ext_resource type="PackedScene" uid="uid://dy5pcsefilo7" path="res://Models/HighPoly/Trees/Pine_Forked.glb" id="forked"]
 [ext_resource type="PackedScene" path="res://Scenes/Forest/Garage.tscn" id="garage"]
-[ext_resource type="PackedScene" path="res://Scenes/Forest/GasStation.tscn" id="gas_station"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/GasStation_Moldy.tscn" id="gas_moldy"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/GasStation_Burnt.tscn" id="gas_burnt"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/GasStation_Wooden.tscn" id="gas_wooden"]
 [ext_resource type="PackedScene" uid="uid://cw7r82200n1gl" path="res://Models/HighPoly/Trees/Pine_Giant.glb" id="giant"]
 [ext_resource type="PackedScene" uid="uid://b3wutj8k5g3b1" path="res://Models/HighPoly/Foliage/Grass_Dry.glb" id="grass_dry"]
 [ext_resource type="PackedScene" uid="uid://brxsv4a0knbmx" path="res://Models/HighPoly/Foliage/Grass_Short.glb" id="grass_short"]
@@ -25,6 +28,7 @@
 [ext_resource type="Script" uid="uid://dgift0rh8wrmn" path="res://Scripts/Forest/PlaceProps.gd" id="place_props"]
 [ext_resource type="Script" uid="uid://b0y7l1mdqcme" path="res://Scripts/Forest/PlaceStreetlights.gd" id="place_streetlights"]
 [ext_resource type="PackedScene" uid="uid://cepsfo8qo438x" path="res://Scenes/Player/Player.tscn" id="player"]
+[ext_resource type="Script" path="res://Scripts/Multiplayer/Players.gd" id="players"]
 [ext_resource type="Script" uid="uid://ckmumr2c6s820" path="res://Scripts/Forest/RoadLines.gd" id="road_lines"]
 [ext_resource type="PackedScene" uid="uid://dxoomws3w1sec" path="res://Models/HighPoly/Foliage/Rock.glb" id="rock"]
 [ext_resource type="PackedScene" uid="uid://veff1u46ehkj" path="res://Models/HighPoly/Foliage/Rock_Mossy.glb" id="rock_mossy"]
@@ -113,13 +117,13 @@ directional_shadow_mode = 1
 directional_shadow_split_1 = 0.2
 directional_shadow_max_distance = 60.0
 
-[node name="Player" parent="." unique_id=1669710490 instance=ExtResource("player")]
-
 [node name="Car" parent="." unique_id=1345092718 instance=ExtResource("car")]
+
+[node name="Vespa" parent="." instance=ExtResource("vespa")]
 
 [node name="Garage" parent="." unique_id=534972324 instance=ExtResource("garage")]
 
-[node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "car", "player", "garage")]
+[node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "car", "vespa", "garage")]
 script = ExtResource("map")
 map_length = 750.0
 road_width = 7.0
@@ -131,7 +135,7 @@ rubble = NodePath("Rubble")
 trail_count = 40
 trail_width = 5.0
 garage = NodePath("../Garage")
-gas_station = ExtResource("gas_station")
+gas_stations = Array[PackedScene]([ExtResource("gas_moldy"), ExtResource("gas_burnt"), ExtResource("gas_wooden")])
 trees = Array[PackedScene]([ExtResource("tall"), ExtResource("crooked"), ExtResource("old"), ExtResource("young"), ExtResource("twisted"), ExtResource("giant"), ExtResource("forked"), ExtResource("dead")])
 tree_view_distance = 80.0
 bush = ExtResource("bush")
@@ -140,7 +144,7 @@ mud_noise = SubResource("MudNoise")
 cliff_noise = SubResource("CliffNoise")
 ground_material = ExtResource("GroundMaterial")
 car = NodePath("../Car")
-player = NodePath("../Player")
+vespa = NodePath("../Vespa")
 
 [node name="Rubble" type="MultiMeshInstance3D" parent="Map" unique_id=2047595838]
 cast_shadow = 0
@@ -206,3 +210,29 @@ road_distance = 3.0
 amount_on_mud = 0.8
 
 [node name="Ambience" parent="." unique_id=882441815 instance=ExtResource("ambience")]
+
+[node name="Players" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("players")
+map = NodePath("../Map")
+player = ExtResource("player")
+
+[node name="WaitingScreen" type="CanvasLayer" parent="Players"]
+
+[node name="Background" type="ColorRect" parent="Players/WaitingScreen"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.042, 0.052, 1)
+
+[node name="Text" type="Label" parent="Players/WaitingScreen"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 26
+text = "Waiting for the other players..."
+horizontal_alignment = 1
+vertical_alignment = 1

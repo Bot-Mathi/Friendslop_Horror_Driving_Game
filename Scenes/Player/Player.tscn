@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://Scripts/Player/Framerate.gd" id="framerate"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_kp4af"]
+resource_local_to_scene = true
 radius = 0.4
 
 [sub_resource type="GDScript" id="GDScript_kpjcp"]
@@ -117,6 +118,44 @@ bg_color = Color(0, 0, 0, 0.5)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_meter_fill"]
 bg_color = Color(1, 1, 1, 1)
 
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_player"]
+properties/0/path = NodePath(".:network_position")
+properties/0/spawn = false
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:velocity")
+properties/1/spawn = false
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:_relative_yaw")
+properties/2/spawn = false
+properties/2/replication_mode = 1
+properties/3/path = NodePath(".:_is_sprinting")
+properties/3/spawn = false
+properties/3/replication_mode = 1
+properties/4/path = NodePath(".:_is_crouching")
+properties/4/spawn = false
+properties/4/replication_mode = 1
+properties/5/path = NodePath(".:_floor_timer")
+properties/5/spawn = false
+properties/5/replication_mode = 1
+properties/6/path = NodePath(".:_relative_pitch")
+properties/6/spawn = false
+properties/6/replication_mode = 1
+properties/7/path = NodePath(".:_door_timer")
+properties/7/spawn = false
+properties/7/replication_mode = 1
+properties/8/path = NodePath(".:is_down")
+properties/8/spawn = false
+properties/8/replication_mode = 1
+properties/9/path = NodePath(".:_lying")
+properties/9/spawn = false
+properties/9/replication_mode = 1
+properties/10/path = NodePath(".:_fly_yaw")
+properties/10/spawn = false
+properties/10/replication_mode = 1
+properties/11/path = NodePath(".:_has_landed")
+properties/11/spawn = false
+properties/11/replication_mode = 1
+
 [node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081]
 collision_layer = 4
 script = ExtResource("1_xhfnw")
@@ -131,7 +170,6 @@ shape = SubResource("CapsuleShape3D_kp4af")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 
 [node name="Camera3D" type="Camera3D" parent="Neck" unique_id=578707045]
-current = true
 
 [node name="Hands" parent="Neck/Camera3D" instance=ExtResource("hands")]
 
@@ -145,6 +183,10 @@ libraries/ = SubResource("AnimationLibrary_e80uo")
 
 [node name="PlayerAnimation" type="Node" parent="."]
 script = ExtResource("player_animation")
+
+[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.05
+replication_config = SubResource("SceneReplicationConfig_player")
 
 [node name="ShapeCast3D" type="ShapeCast3D" parent="." unique_id=375359810]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
@@ -239,23 +281,6 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 text = "CAR"
 horizontal_alignment = 1
-
-[node name="SpeedText" type="Label" parent="UserInterface/CarMeter"]
-layout_mode = 1
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = -165.0
-offset_top = -20.0
-offset_right = -15.0
-offset_bottom = 20.0
-grow_vertical = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
-text = "0 km/h"
-horizontal_alignment = 2
-vertical_alignment = 1
 
 [node name="HandbrakeText" type="Label" parent="UserInterface"]
 visible = false

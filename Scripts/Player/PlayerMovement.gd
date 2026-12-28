@@ -37,6 +37,9 @@ const SAFE_EXIT_SPEED = 5.5 # Get out faster than this (20 km/h), and you fall
 const MAX_HEALTH = 100.0
 const CRASH_DAMAGE = 0.5 # HP you lose for each km/h when the car crashes
 const JUMP_OUT_DAMAGE = 0.33 # The same, but when you jump out of a moving car
+const HIT_UP_SPEED = 4.0 # How fast you fly up when a car drives into you
+
+const NETWORK_SMOOTHING = 15.0 # How fast your friends glide to their new position. Lower is smoother, but more behind
 
 
 var health : float = MAX_HEALTH
@@ -56,7 +59,8 @@ var _relative_yaw : float
 @export var seat : Marker3D
 var car : RigidBody3D # The car the player is sitting in
 var door : StaticBody3D # The door the player got in through
-var is_driver : bool = false # The driver sits on the left, the passenger on the right
+var is_driver : bool: # The passenger on the Vespa can become the driver, so always ask the car
+	get: return car != null and car.driver == get_multiplayer_authority()
 var _held_door : StaticBody3D # The door you are holding E on
 var _door_timer : float = 0.0 # Seconds you have held E
 
@@ -65,6 +69,10 @@ var _lying : float = 0.0 # 1 is flat on the stomach, 0 is standing
 var _lie_timer : float = 0.0
 var _fly_yaw : float = 0.0 # The way the body points while you are down
 var _fall_start : Vector3 # Where you fell out of the car
+var _has_landed : bool = false # You hit the ground after you fell out
+var _hit_by : RigidBody3D # The car that knocked you over. It drives over you while you are down
+
+var network_position : Vector3 # Where this player is on their own computer. The Synchronizer node sends it to everyone
 
 @export var sensitivity : float = 0.005
 @export var driving : bool = false
@@ -78,11 +86,36 @@ var _fall_start : Vector3 # Where you fell out of the car
 @onready var RETICAL = $UserInterface/CenterContainer
 @onready var INTERACT_TEXT = $UserInterface/InteractText
 @onready var CAR_METER = $UserInterface/CarMeter
-@onready var SPEED_TEXT = $UserInterface/CarMeter/SpeedText
 @onready var HANDBRAKE_TEXT = $UserInterface/HandbrakeText
 @onready var STUN_BLUR = $UserInterface/StunBlur
 @onready var STAMINA_METER = $UserInterface/StaminaMeter
 @onready var HEALTH_TEXT = $UserInterface/HealthText
+
+func _ready():
+	network_position = global_position
+	if is_multiplayer_authority(): # This is your own player
+		CAMERA.make_current()
+	else: # This is one of your friends. They move their player on their own computer
+		set_physics_process(false)
+		set_process_input(false)
+		set_process_unhandled_input(false)
+		$UserInterface.hide()
+
+# The position only comes 20 times a second, so your friends glide towards it. Otherwise it looks choppy
+func _process(delta: float) -> void:
+	if is_multiplayer_authority():
+		network_position = global_position
+	elif driving:
+		sit_in_car()
+	else:
+		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
+		if is_down:
+			lean_body()
+
+	if _held_door != null and _door_timer > DOOR_TIME * DOOR_OPENS:
+		var open_doors = _held_door.owner.open_doors
+		if not _held_door.get_parent() in open_doors:
+			open_doors.append(_held_door.get_parent())
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
@@ -106,9 +139,10 @@ func _input(event: InputEvent) -> void:
 			var body = RAYCAST_VISION.get_collider()
 			print_debug(RAYCAST_VISION.get_collider())
 			if body.is_in_group("Handbrake"):
-				car.handbrake_locked = not car.handbrake_locked
+				car.lock_handbrake.rpc(not car.handbrake_locked)
 			else:
-				_held_door = body
+				var seat_body = door if driving else body.owner.get_free_seat(body)
+				grab_door.rpc(seat_body.get_path())
 				if _is_crouching:
 					crouching(false)
 
@@ -119,24 +153,29 @@ func hold_door(delta : float):
 
 	var outside = _held_door.get_parent().get_node("out_of_car_pos").global_position
 	if not Input.is_action_pressed("interact") or is_down or global_position.distance_to(outside) > MAX_DOOR_DISTANCE:
-		let_go_of_door()
+		let_go_of_door.rpc()
 		return
 
-	_door_timer += delta
+	if _door_timer == DOOR_TIME: # Already asked. The host answers in a moment
+		return
+	_door_timer = min(_door_timer + delta, DOOR_TIME)
 	RETICAL.fill = _door_timer / DOOR_TIME
-	if _door_timer > DOOR_TIME * DOOR_OPENS:
-		_held_door.owner.open_door = _held_door.get_parent()
-
-	if _door_timer >= DOOR_TIME:
+	if _door_timer == DOOR_TIME:
 		if driving:
-			get_out_of_car()
+			get_out_of_car.rpc()
 		else:
-			get_in_car(_held_door)
-		CAMERA.position = Vector3.ZERO
-		let_go_of_door()
+			ask_to_get_in.rpc_id(1, _held_door.get_path())
 
+# The functions with @rpc run on everyone's computer, so your friends see you do the same thing
+@rpc("call_local")
+func grab_door(door_path : NodePath):
+	_held_door = get_node(door_path)
+
+@rpc("call_local")
 func let_go_of_door():
-	_held_door.owner.open_door = null
+	if _held_door == null:
+		return
+	_held_door.owner.open_doors.erase(_held_door.get_parent())
 	_held_door = null
 	_door_timer = 0
 	RETICAL.fill = 0
@@ -161,12 +200,24 @@ func get_climb_offset() -> Vector3:
 	var offset = (inside.global_position - outside.global_position) * 0.55
 	offset -= inside.global_basis.z * 0.25 # A bit forward, in front of the seat's back
 	if driving: # Lean straight out to the side
-		var side = -1 if is_driver else 1
+		var side = sign(inside.to_local(outside.global_position).x) # -1 is left, 1 is right
 		offset = inside.global_basis.x * side * 0.6
 	offset += Vector3.DOWN * 0.15 # Mind your head
 	return CAMERA_POSITION.global_basis.inverse() * offset * _door_timer / DOOR_TIME
 
-func get_in_car(body : StaticBody3D):
+# Only the host answers this, so two people can't take the same seat
+@rpc("any_peer", "call_local")
+func ask_to_get_in(door_path : NodePath):
+	var body = get_node(door_path)
+	var free_seat = body.owner.get_free_seat(body)
+	if free_seat != null:
+		get_in_car.rpc(free_seat.get_path())
+
+@rpc("any_peer", "call_local")
+func get_in_car(door_path : NodePath):
+	var body = get_node(door_path)
+	let_go_of_door()
+	CAMERA.position = Vector3.ZERO
 	crouching(false)
 	ANIMATION_PLAYER.play("RESET")
 	seat = body.get_parent().get_node("seat_pos")
@@ -179,14 +230,19 @@ func get_in_car(body : StaticBody3D):
 	driving = true
 	door = body
 	car = body.owner
-	is_driver = body.is_in_group("Driver")
-	if is_driver:
-		car.driving = true
+	if body.is_in_group("Driver"):
+		car.set_driver(get_multiplayer_authority())
+	else:
+		car.passenger = get_multiplayer_authority()
 	car.get_node("Damage").big_crash.connect(fly_out_of_car)
 	car.get_node("Damage").crash.connect(crash)
 
+@rpc("call_local")
 func get_out_of_car():
+	if not driving: # A crash threw you out at the same moment
+		return
 	leave_car()
+	CAMERA.position = Vector3.ZERO
 	seat = door.get_parent().get_node("out_of_car_pos")
 	global_position = seat.global_position
 	# Reset player rotation to the exit position
@@ -208,13 +264,17 @@ func get_out_of_car():
 		fall_down(velocity.limit_length(MAX_JUMP_OUT_SPEED))
 		# The position is at the feet, so move it up and back to get the stomach next to the door
 		global_position += Vector3.UP - velocity.normalized()
+	network_position = global_position
 
 func leave_car():
+	let_go_of_door()
 	self.set_collision_mask_value(1, true)
 	self.set_collision_mask_value(3, false)
 	driving = false
 	if is_driver:
-		car.driving = false
+		car.set_driver(0)
+	else:
+		car.passenger = 0
 	car.get_node("Damage").big_crash.disconnect(fly_out_of_car)
 	car.get_node("Damage").crash.disconnect(crash)
 
@@ -239,9 +299,29 @@ func fly_out_of_car(crash_velocity : Vector3):
 	# Fly a bit to your own side too, so you fall off the car if a tree is in the way
 	var side = seat.global_position - car.global_position
 	velocity += Vector3(side.x, 0, side.z) * 8
+	network_position = global_position
+
+# The car calls this when it drives into you. It runs on everyone's computer, but only your own decides if you are hit.
+# A slow car just pushes you
+func hit_by_car(new_car : RigidBody3D):
+	var hit_velocity = new_car.linear_velocity
+	if not is_multiplayer_authority() or driving or is_down or hit_velocity.length() < SAFE_EXIT_SPEED:
+		return
+
+	take_damage(hit_velocity.length() * 3.6 * CRASH_DAMAGE)
+	if _is_crouching:
+		_holding_crouch = false
+		crouching(false)
+	_hit_by = new_car
+	add_collision_exception_with(_hit_by)
+	fall_down(hit_velocity)
+	velocity.y = HIT_UP_SPEED
+	# The position is at the feet, so move it up and back to get the stomach in front of the car
+	global_position += Vector3.UP - hit_velocity.normalized()
 
 func fall_down(car_velocity : Vector3):
 	is_down = true
+	_has_landed = false
 	_lying = 1.0
 	_lie_timer = LIE_TIME
 	_fall_start = global_position
@@ -256,13 +336,14 @@ func fall_down(car_velocity : Vector3):
 func lie_down(delta : float):
 	velocity += get_gravity() * delta * 1.4
 	if is_on_floor():
+		_has_landed = true
 		var brake = SLIDE_BRAKE
 		if global_position.distance_to(_fall_start) > LONG_FALL:
 			brake *= 4
 		velocity = velocity.move_toward(Vector3(0, velocity.y, 0), brake * delta)
 	var old_velocity = velocity
 	move_and_slide()
-	if is_on_wall():
+	if is_on_wall() and get_wall_normal() != Vector3.ZERO: # Sometimes Godot doesn't know which way the wall points
 		bounce(old_velocity)
 
 	# Lie still for a while, and then slowly stand up
@@ -272,10 +353,16 @@ func lie_down(delta : float):
 		_lying = move_toward(_lying, 0.0, delta / STAND_UP_TIME)
 	if _lying == 0:
 		is_down = false
+		if _hit_by != null:
+			remove_collision_exception_with(_hit_by)
+			_hit_by = null
 
-	rotation = Vector3(deg_to_rad(-90) * _lying, _fly_yaw, 0)
+	lean_body()
 	# The body is stunned, but you can still look around
 	CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0)
+
+func lean_body():
+	rotation = Vector3(deg_to_rad(-90) * _lying, _fly_yaw, 0)
 
 # Bounces you off to the side of the tree, so you keep going into the forest instead of straight back
 func bounce(old_velocity : Vector3):
@@ -295,7 +382,7 @@ func can_interact() -> bool:
 	var body = RAYCAST_VISION.get_collider()
 	if driving:
 		return body == door or body.is_in_group("Handbrake")
-	return body.is_in_group("Chair")
+	return body.is_in_group("Chair") and body.owner.get_free_seat(body) != null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -337,12 +424,19 @@ func _physics_process(delta: float) -> void:
 		else:
 			walk(delta)
 	elif driving:
-		rotation = seat.global_rotation
-		position = seat.global_position
-		CAMERA_POSITION.global_basis = (seat.global_basis * Basis(Vector3.UP, _relative_yaw))
-		
-		CAMERA.rotation.x = _relative_pitch
-		
+		sit_in_car()
+
+func sit_in_car():
+	# When the driver gets off the Vespa, the passenger moves to the front seat
+	if is_driver and not door.is_in_group("Driver"):
+		let_go_of_door()
+		door = car.DRIVER_SEAT
+		seat = door.get_parent().get_node("seat_pos")
+
+	rotation = seat.global_rotation
+	position = seat.global_position
+	CAMERA_POSITION.global_basis = (seat.global_basis * Basis(Vector3.UP, _relative_yaw))
+	CAMERA.rotation.x = _relative_pitch
 
 func walk(delta : float):
 	# Add the gravity.
@@ -448,12 +542,11 @@ func update_car_meter():
 	CAR_METER.visible = driving
 	HANDBRAKE_TEXT.visible = driving
 	if driving:
+		CAR_METER.get_node("Label").text = car.name.to_upper()
 		var damage = car.get_node("Damage")
 		CAR_METER.value = damage.health / damage.max_health * 100
 		# Green when the car is fine, and red when it is almost broken
 		CAR_METER.self_modulate = Color.RED.lerp(Color.GREEN, CAR_METER.value / 100)
-		# The car's speed is in meters per second. Multiply by 3.6 to get km/h
-		SPEED_TEXT.text = str(roundi(car.linear_velocity.length() * 3.6)) + " km/h"
 		# Red when the handbrake is on
 		HANDBRAKE_TEXT.self_modulate = Color.RED if car.handbrake_on else Color.DIM_GRAY
 

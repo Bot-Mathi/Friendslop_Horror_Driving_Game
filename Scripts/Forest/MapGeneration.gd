@@ -6,7 +6,7 @@ const PARKING_LENGTH = 7.0 # Meters each parked car has for itself
 const BUILDING_ROOM = 13.0 # How far there is empty, flat ground to all sides of the middle of a building
 const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters to get back to the normal height
 
-@export var map_seed : int = 0 # 0 gives a new map each run. The same number always gives the same map
+@export var map_seed : int = 0 # 0 uses the random number from the host. The same number always gives the same map
 @export_range(400, 1000) var map_width : float = 500.0
 @export_range(400, 1000) var map_length : float = 800.0
 
@@ -26,7 +26,7 @@ const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters
 
 @export_group("Buildings")
 @export var garage : Node3D # Don's garage
-@export var gas_station : PackedScene
+@export var gas_stations : Array[PackedScene] # Each gas station is a random one of these
 @export_range(0, 8) var gas_station_count : int = 3 # There can be fewer, if the map is too small for all of them
 
 @export_group("Forest")
@@ -48,7 +48,7 @@ const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters
 @export_group("Nodes")
 @export var ground_material : Material
 @export var car : Node3D
-@export var player : Node3D
+@export var vespa : Node3D
 
 # The ground is a grid of points. These have one number for each point
 var _points_x : int # How many points there are from left to right
@@ -72,7 +72,7 @@ var _building_positions : Array[Vector2]
 
 func _ready():
 	if map_seed == 0:
-		map_seed = randi()
+		map_seed = Network.map_seed
 	seed(map_seed) # Everything random after this is the same for the same seed
 	print("Map seed: ", map_seed)
 
@@ -92,7 +92,8 @@ func _ready():
 	place_rubble()
 	plant_trees()
 	plant_bushes()
-	place_car_and_player()
+	park(car, 0)
+	park(vespa, 1)
 	place_buildings()
 
 # ---- Roads ----
@@ -442,7 +443,7 @@ func get_normal(x : int, z : int) -> Vector3:
 func get_mud(pos : Vector2) -> float:
 	return (mud_noise.get_noise_2dv(pos) + 1) / 2 - (1 - mud_amount)
 
-# ---- Rubble, trees, car, player and buildings ----
+# ---- Rubble, trees, car, players and buildings ----
 
 # Small stones along the edge of the road. They have no collision, so the car just drives over them
 func place_rubble():
@@ -513,22 +514,27 @@ func plant_bushes():
 			new_bush.view_distance = tree_view_distance
 			add_child(new_bush)
 
-# The car is parked first in the row, and the rest of the row is behind it.
-# It is on the right side of the road, so the player stands on the road next to the driver's door
-func place_car_and_player():
+# Spot 0 is first in the row, and the rest of the row is behind it.
+# It is on the right side of the road, so the driver's door is towards the road
+func park(vehicle : Node3D, spot : int):
 	var forward = -_start_side # 1 is the way the road points go, and -1 is the opposite way
-	var first = _start_point + forward * int((parking_spots - 1) * PARKING_LENGTH / 2)
-	var back = get_ground_point(get_road_side(first - forward, _start_side, 2.0))
-	var front = get_ground_point(get_road_side(first + forward, _start_side, 2.0))
-	car.global_position = (back + front) / 2 + Vector3.UP * 0.5
-	car.global_basis = Basis.looking_at(front - back)
-	player.global_position = car.to_global(Vector3(-3, 1, 0))
+	var point = _start_point + forward * int((parking_spots - 1) * PARKING_LENGTH / 2)
+	point -= forward * int(spot * PARKING_LENGTH)
+	var back = get_ground_point(get_road_side(point - forward, _start_side, 2.0))
+	var front = get_ground_point(get_road_side(point + forward, _start_side, 2.0))
+	vehicle.global_position = (back + front) / 2 + Vector3.UP * 0.5
+	vehicle.global_basis = Basis.looking_at(front - back)
+
+# The players start in a row on the road. The first one stands next to the driver's door, and the rest are behind
+func get_player_start(number : int) -> Vector3:
+	var pos = car.to_global(Vector3(-3, 0, number * 1.5))
+	return get_ground_point(Vector2(pos.x, pos.z)) + Vector3.UP
 
 func place_buildings():
 	for i in _building_points.size():
 		var building = garage
 		if i > 0:
-			building = gas_station.instantiate()
+			building = gas_stations.pick_random().instantiate()
 			add_child(building)
 
 		building.global_position = get_ground_point(_building_positions[i])

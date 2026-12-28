@@ -11,15 +11,22 @@ config_version=5
 [application]
 
 config/name="Driving_Horror_Friendslop"
-run/main_scene="res://Scenes/Forest/Forest.tscn"
+run/main_scene="res://Scenes/Menu/Menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Network="*res://Scripts/Multiplayer/Network.gd"
+
 [display]
 
-window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor]
+
+run/main_run_args="--windowed --resolution 960x600"
 
 [editor_plugins]
 
