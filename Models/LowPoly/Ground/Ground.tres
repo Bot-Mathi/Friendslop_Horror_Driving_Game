@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://Shaders/forest_ground_low_poly.gdshader" id="shader"]
+
+[sub_resource type="FastNoiseLite" id="GroundNoise"]
+frequency = 0.03
+
+[sub_resource type="NoiseTexture2D" id="GroundNoiseTexture"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("GroundNoise")
+
+[resource]
+shader = ExtResource("shader")
+shader_parameter/noise = SubResource("GroundNoiseTexture")

@@ -3,6 +3,7 @@ extends Node
 # The car gets damaged when it crashes. The faster the crash, the more damage.
 # Speeds are in meters per second. Multiply by 3.6 to get km/h.
 
+signal crash(crash_speed : float) # Every crash that damages the car
 signal big_crash(crash_velocity : Vector3) # Throws everyone out of the car
 
 @export var max_health : float = 100.0
@@ -25,6 +26,7 @@ func _physics_process(_delta: float) -> void:
 
 	if crash_speed > safe_speed:
 		take_damage((crash_speed - safe_speed) * damage_per_speed)
+		crash.emit(crash_speed)
 	# Only throw people out if the car lost more than half its speed, and not when it just scrapes a tree
 	var speed = _last_velocity.length()
 	if speed > throw_out_speed and crash_speed > speed / 2:

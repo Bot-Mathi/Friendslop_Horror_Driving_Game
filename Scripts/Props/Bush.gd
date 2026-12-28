@@ -1,7 +1,8 @@
 extends Area3D
 
-# The bush only looks for things on collision layer 4, and only the car is on that layer.
-# So the player can walk through it, and many bushes are cheap for the physics
+# The bush doesn't look for the car, because thousands of bushes looking all the time is slow.
+# The car has a BushDetector that looks for bushes, and calls hit_by_car. Only bushes and fences are on
+# collision layer 5, and the player can walk through them
 
 @export var models : Array[PackedScene] # Each bush picks a random one
 @export var view_distance : float = 150.0 # The map sets this to the same as the trees
@@ -19,7 +20,7 @@ func _ready():
 	model.get_child(0).visibility_range_end = view_distance
 	add_child(model)
 
-func _on_body_entered(car : Node3D):
+func hit_by_car(car : RigidBody3D):
 	for i in branch_amount:
 		throw_branch(car)
 	car.linear_velocity *= 1.0 - slow_down

@@ -1,7 +1,7 @@
 extends Node3D
 
-@export var broken_chance : float = 0.15 # 0 is never, 1 is always
-@export var flicker_chance : float = 0.25
+@export var broken_chance : float = 0.25 # 0 is never, 1 is always
+@export var flicker_chance : float = 0.35
 
 @export_group("Nodes")
 @export var light : Light3D

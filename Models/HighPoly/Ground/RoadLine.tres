@@ -1,0 +1,15 @@
+[gd_resource type="BoxMesh" format=3 uid="uid://0kwjpgsitfdp"]
+
+[ext_resource type="Texture2D" uid="uid://drewtkmj44oa4" path="res://Models/HighPoly/Textures/road_paint_color.png" id="road_paint"]
+
+[sub_resource type="StandardMaterial3D" id="LineMaterial"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+albedo_color = Color(0.8, 0.8, 0.8, 1)
+albedo_texture = ExtResource("road_paint")
+uv1_scale = Vector3(3, 2, 1)
+
+[resource]
+material = SubResource("LineMaterial")
+size = Vector3(0.14, 0.02, 2.4)

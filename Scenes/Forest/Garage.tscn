@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="marker"]
+
+[sub_resource type="StandardMaterial3D" id="Boards"]
+albedo_color = Color(0.2, 0.15, 0.11, 1)
+
+[sub_resource type="BoxMesh" id="BackMesh"]
+material = SubResource("Boards")
+size = Vector3(12, 5, 0.3)
+
+[sub_resource type="BoxShape3D" id="BackShape"]
+size = Vector3(12, 5, 0.3)
+
+[sub_resource type="BoxMesh" id="LeftMesh"]
+material = SubResource("Boards")
+size = Vector3(0.3, 5, 8)
+
+[sub_resource type="BoxShape3D" id="LeftShape"]
+size = Vector3(0.3, 5, 8)
+
+[sub_resource type="BoxMesh" id="RightMesh"]
+material = SubResource("Boards")
+size = Vector3(0.3, 5, 8)
+
+[sub_resource type="BoxShape3D" id="RightShape"]
+size = Vector3(0.3, 5, 8)
+
+[sub_resource type="BoxMesh" id="RoofMesh"]
+material = SubResource("Boards")
+size = Vector3(12.6, 0.3, 9.5)
+
+[sub_resource type="BoxShape3D" id="RoofShape"]
+size = Vector3(12.6, 0.3, 9.5)
+
+[node name="Garage" type="StaticBody3D"]
+
+[node name="Back" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 4)
+shape = SubResource("BackShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Back"]
+mesh = SubResource("BackMesh")
+
+[node name="Left" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 0)
+shape = SubResource("LeftShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Left"]
+mesh = SubResource("LeftMesh")
+
+[node name="Right" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, 0)
+shape = SubResource("RightShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Right"]
+mesh = SubResource("RightMesh")
+
+[node name="Roof" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6, -0.5)
+shape = SubResource("RoofShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Roof"]
+mesh = SubResource("RoofMesh")
+
+[node name="Name" type="Label3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 5.4, -5)
+text = "Don's garage"
+font_size = 160
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 4.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 14.0
+
+[node name="MapMarker" parent="." instance=ExtResource("marker")]
+color = Color(0.3, 0.8, 0.3, 1)
+text = "Don"

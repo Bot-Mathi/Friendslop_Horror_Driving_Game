@@ -1,0 +1,15 @@
+[gd_resource type="QuadMesh" format=3 uid="uid://dfdbirlbekp04"]
+
+[ext_resource type="Texture2D" uid="uid://d3j4x1ufm2a3c" path="res://Models/HighPoly/Textures/falling_leaf_color.png" id="picture"]
+[ext_resource type="Shader" uid="uid://mtycv2k6iaxb" path="res://Shaders/leaf.gdshader" id="shader"]
+
+[sub_resource type="ShaderMaterial" id="LeafMaterial"]
+render_priority = 0
+shader = ExtResource("shader")
+shader_parameter/picture = ExtResource("picture")
+shader_parameter/sway = 0.5
+shader_parameter/spin_speed = 2.5
+
+[resource]
+material = SubResource("LeafMaterial")
+size = Vector2(0.17, 0.17)

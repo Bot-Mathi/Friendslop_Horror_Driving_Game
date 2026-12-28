@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://Models/Props/Plank.glb" id="model"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Props/Plank.glb" id="model"]
 
 [sub_resource type="BoxShape3D" id="Shape"]
 size = Vector3(1.2, 0.13, 0.06)

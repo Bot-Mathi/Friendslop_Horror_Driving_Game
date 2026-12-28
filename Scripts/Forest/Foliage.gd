@@ -4,11 +4,10 @@ extends Node3D
 # Each square of the forest gets one MultiMesh for each model, because that is
 # much faster to draw than one node for each plant
 
-const SQUARE_SIZE = 40.0
-
 @export var map : Node3D
 @export var models : Array[PackedScene]
 @export var material : ShaderMaterial # Empty uses the colors of the model, and has no wind
+@export var square_size : float = 40.0 # Meters. Smaller squares are better for thick plants, because fewer are drawn behind the camera
 @export var plants_per_square : int = 300
 @export var view_distance : float = 45.0 # Lower is faster
 @export var road_distance : float = 1.0 # How far from the edge of the road the plants start
@@ -27,8 +26,8 @@ func _ready():
 		material.set_shader_parameter("view_distance", view_distance)
 		material.set_shader_parameter("palette", _meshes[0].surface_get_material(0).albedo_texture)
 
-	for x in range(-map.map_width / 2, map.map_width / 2, SQUARE_SIZE):
-		for z in range(-map.map_length / 2, map.map_length / 2, SQUARE_SIZE):
+	for x in range(-map.map_width / 2, map.map_width / 2, square_size):
+		for z in range(-map.map_length / 2, map.map_length / 2, square_size):
 			fill_square(Vector2(x, z))
 
 func fill_square(corner : Vector2):
@@ -37,7 +36,7 @@ func fill_square(corner : Vector2):
 		plants.append([])
 
 	for i in plants_per_square:
-		var pos = corner + Vector2(randf(), randf()) * SQUARE_SIZE
+		var pos = corner + Vector2(randf(), randf()) * square_size
 		if can_grow(pos):
 			var plant = map.get_ground_transform(pos, randf_range(0, TAU))
 			plants.pick_random().append(plant.scaled_local(Vector3.ONE * randf_range(smallest, biggest)))
@@ -65,5 +64,5 @@ func add_plants(mesh : Mesh, transforms : Array):
 
 	plants.material_override = material
 	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plants.visibility_range_end = view_distance + SQUARE_SIZE * 0.7 # It is measured from the middle of the square
+	plants.visibility_range_end = view_distance + square_size * 0.7 # It is measured from the middle of the square
 	add_child(plants)

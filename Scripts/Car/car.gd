@@ -24,23 +24,33 @@ const RADIANS_TO_RPM = 60.0 / TAU
 @export_group("Brakes")
 @export var front_brake_torque : float = 1750.0
 @export var rear_brake_torque : float = 500.0 # Lower than the front, so the back does not slide out when braking
-@export var handbrake_torque : float = 2000.0
+@export var handbrake_torque : float = 2000.0 # Enough to lock the back wheels
+@export var handbrake_front_torque : float = 1200.0 # Makes the handbrake stop quicker. Higher drifts less
 
 @export_group("Steering")
 @export var max_steering_angle : float = 40.0
-@export var steering_speed : float = 65.0 # The faster the car drives, the slower it steers
+@export var steering_speed : float = 90.0 # The faster the car drives, the slower it steers
 @export var countersteer_assist : float = 1.0 # Turns the wheels towards where the car is sliding
+@export var max_wheel_turn : float = 100.0 # How many degrees the steering wheel turns to each side
+
+@export_group("Doors")
+@export var door_angle : float = 65.0 # How far the doors open
+@export var door_speed : float = 200.0 # Degrees per second
 
 @export_group("Sound")
 @export var volume : float = 0.3 # Twice as loud with full throttle
 
 @export_group("Stability")
 @export var air_drag : float = 0.47
-@export var anti_spin : float = 30000.0
+@export var anti_spin : float = 60000.0
 
 var driving : bool = false # The player sets this when getting in and out
-var handbrake_on : bool = true # It stays on or off when you leave the car
+var handbrake_locked : bool = true # E on the lever. It stays on or off when you leave the car
+var handbrake_held : bool = false # Space while driving. It lets go when you do
+var handbrake_on : bool = true # True when the handbrake is locked or held
 var engine_power : float = 1.0 # CarDamage lowers this when the car crashes
+
+var open_door : Node3D # The door someone is climbing through. The player sets this
 
 var throttle : float = 0.0
 var brake : float = 0.0
@@ -59,12 +69,20 @@ var _still_time : float = 0.0 # Seconds the car has been standing still with the
 @onready var BACK_RIGHT = $Back_Right
 @onready var WHEELS = [FRONT_LEFT, FRONT_RIGHT, BACK_LEFT, BACK_RIGHT]
 @onready var ENGINE_SOUND = $EngineSound
+@onready var HANDBRAKE_LEVER = $Handbrake/Car_Handbrake/Lever
+@onready var STEERING_WHEEL = $Car_Model/Mount_SteeringWheel/SteeringWheel
+@onready var DOOR_LEFT = $Car_Model/Mount_Door_L/Door_L
+@onready var DOOR_RIGHT = $Car_Model/Mount_Door_R/Door_R
 
 func _physics_process(delta: float) -> void:
 	speed = linear_velocity.dot(-global_basis.z)
 
 	get_input()
 	steer(delta)
+	turn_steering_wheel(delta)
+	move_handbrake_lever(delta)
+	move_door(DOOR_LEFT, -door_angle, delta)
+	move_door(DOOR_RIGHT, door_angle, delta)
 	park(delta)
 	if sleeping:
 		return
@@ -83,8 +101,13 @@ func get_input():
 		throttle = Input.get_action_strength("Throttle")
 		brake = Input.get_action_strength("Brakes")
 		steering_input = Input.get_axis("Steer Right", "Steer Left")
-		if Input.is_action_just_pressed("Handbrake"):
-			handbrake_on = not handbrake_on
+		# Only works while the car is moving. To park, you have to pull the lever with E
+		if Input.is_action_just_pressed("Handbrake") and linear_velocity.length() > 1.0:
+			handbrake_held = true
+
+	if not driving or not Input.is_action_pressed("Handbrake"):
+		handbrake_held = false
+	handbrake_on = handbrake_locked or handbrake_held
 
 	# In reverse, the brake pedal drives and the throttle pedal brakes
 	if gear == -1:
@@ -106,6 +129,21 @@ func steer(delta : float):
 	angle += slide_angle * countersteer_assist
 	FRONT_LEFT.rotation.y = angle
 	FRONT_RIGHT.rotation.y = angle
+
+# The lever points up when the handbrake is on
+func move_handbrake_lever(delta : float):
+	var angle = 50.0 if handbrake_on else 10.0
+	HANDBRAKE_LEVER.rotation_degrees.x = move_toward(HANDBRAKE_LEVER.rotation_degrees.x, angle, 250.0 * delta)
+
+# Only the model turns, because the seat is also inside the door node
+func move_door(door : Node3D, open_angle : float, delta : float):
+	var model = door.get_child(0)
+	var angle = open_angle if door == open_door else 0.0
+	model.rotation_degrees.y = move_toward(model.rotation_degrees.y, angle, door_speed * delta)
+
+# The steering wheel in front of the driver. The driver's hands follow it
+func turn_steering_wheel(delta : float):
+	STEERING_WHEEL.rotation_degrees.z = lerp(STEERING_WHEEL.rotation_degrees.z, steering * max_wheel_turn, 12 * delta)
 
 # A parked car goes to sleep, so it doesn't slowly slide down the hill.
 # It wakes up when something hits it, or when you try to drive
@@ -172,6 +210,7 @@ func drive(delta : float):
 			grip = wheelspin_grip
 		else:
 			rear_brake += handbrake_torque
+			front_brake = max(front_brake, handbrake_front_torque)
 		# Hold the car when it is almost still, so you can't drive away with the handbrake on
 		if linear_velocity.length() < 3.0:
 			front_brake = front_brake_torque
@@ -207,3 +246,7 @@ func stabilize():
 func engine_sound():
 	ENGINE_SOUND.pitch_scale = rpm / 8000.0
 	ENGINE_SOUND.volume_db = linear_to_db(volume + throttle * volume)
+
+# Fences are also bushes, they just look different
+func _on_bush_detector_area_entered(bush : Area3D):
+	bush.hit_by_car(self)

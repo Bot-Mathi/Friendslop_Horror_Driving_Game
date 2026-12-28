@@ -23,6 +23,5 @@ void fragment() {
 	ALBEDO = COLOR.rgb * leaf.rgb;
 	ALPHA = leaf.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
-	EMISSION = ALBEDO * 0.1; // So you can see them in the dark
 	ROUGHNESS = 1.0;
 }

@@ -1,10 +1,13 @@
-extends SubViewportContainer
+extends Control
 
-# The camera hangs high above the player and films straight down. North is always up.
-# It is higher than the trees can be seen from, so they don't cover the roads on the map
+# The camera hangs high above the forest and takes one picture of all of it when the game starts.
+# After that we only move the picture, because filming the forest all the time is slow. North is always up.
+# The camera is higher than the trees can be seen from, so they don't cover the roads on the map
 
 const CAMERA_HEIGHT = 200.0
 const DOT_RADIUS = 5.0
+const BIG_MAP_SPACE = 20.0 # Pixels above and below the big map
+const OUTSIDE_COLOR = Color(0.1, 0.1, 0.1) # Outside the forest
 const CONE_POINTS = 12 # How many points the round end of a view cone has
 
 @export var meters_shown : float = 140.0 # How much of the world fits on the map. Higher is more zoomed out
@@ -12,16 +15,50 @@ const CONE_POINTS = 12 # How many points the round end of a view cone has
 @export var player_color : Color = Color(0.26, 0.52, 0.96)
 @export var car_color : Color = Color(1.0, 0.6, 0.1)
 
+var _is_big : bool = false # The big map shows the entire forest
+var _small_rect : Rect2 # Where the small map is, so we can put it back
+
 @onready var PLAYER = owner # The player scene this map is inside
+@onready var MAP = PLAYER.get_node("../Map")
+@onready var PICTURE = $SubViewport
 @onready var CAMERA = $SubViewport/Camera3D
 
+func _ready():
+	CAMERA.position = Vector3.UP * CAMERA_HEIGHT
+	CAMERA.size = MAP.map_length
+	PICTURE.size = Vector2(MAP.map_width, MAP.map_length) * get_pixels_per_meter()
+
+	# The cars move, so they can't be in the picture
+	var cars = get_tree().get_nodes_in_group("Car")
+	for car in cars:
+		car.hide()
+	await RenderingServer.frame_post_draw # Now the picture is taken
+	for car in cars:
+		car.show()
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("map"):
+		_is_big = not _is_big
+		if _is_big:
+			open_big_map()
+		else:
+			position = _small_rect.position
+			size = _small_rect.size
+
+# Make the map as high as the screen, and put it in the middle
+func open_big_map():
+	_small_rect = get_rect()
+	var screen = get_parent_control().size
+	var height = screen.y - BIG_MAP_SPACE * 2
+	size = Vector2(height * MAP.map_width / MAP.map_length, height)
+	position = (screen - size) / 2
+
 func _process(_delta: float) -> void:
-	CAMERA.position = PLAYER.global_position + Vector3.UP * CAMERA_HEIGHT
-	CAMERA.size = meters_shown
 	queue_redraw()
 
-# Everything here is drawn on top of the picture from the camera
 func _draw():
+	draw_picture()
+
 	if show_debug:
 		for marker in get_tree().get_nodes_in_group("MapMarker"):
 			draw_marker(marker)
@@ -31,13 +68,20 @@ func _draw():
 		if not PLAYER.driving or car != PLAYER.car:
 			draw_car(car)
 
+	var player_pos = get_map_position(PLAYER.global_position)
 	if PLAYER.driving:
-		draw_arrow(size / 2, get_map_direction(PLAYER.car))
+		draw_arrow(player_pos, get_map_direction(PLAYER.car))
 	else:
-		draw_circle(size / 2, DOT_RADIUS + 2, Color.WHITE)
-		draw_circle(size / 2, DOT_RADIUS, player_color)
+		draw_circle(player_pos, DOT_RADIUS + 2, Color.WHITE)
+		draw_circle(player_pos, DOT_RADIUS, player_color)
 
 	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK, false, 4.0)
+
+func draw_picture():
+	draw_rect(Rect2(Vector2.ZERO, size), OUTSIDE_COLOR)
+	var corner = get_map_position(Vector3(-MAP.map_width / 2, 0, -MAP.map_length / 2))
+	var picture_size = Vector2(MAP.map_width, MAP.map_length) * get_pixels_per_meter()
+	draw_texture_rect(PICTURE.get_texture(), Rect2(corner, picture_size), false)
 
 func draw_arrow(pos : Vector2, direction : Vector2):
 	var side = direction.orthogonal()
@@ -77,11 +121,15 @@ func draw_marker(marker : Node3D):
 	draw_string(get_theme_default_font(), pos + Vector2(8, 5), marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 
 func get_pixels_per_meter() -> float:
+	if _is_big:
+		return size.x / MAP.map_width
 	return size.x / meters_shown
 
 # From a position in the world to a position on the map
 func get_map_position(world_position : Vector3) -> Vector2:
-	var offset = world_position - PLAYER.global_position
+	var offset = world_position # The big map has the middle of the forest in the center
+	if not _is_big:
+		offset -= PLAYER.global_position # The small map has the player in the center
 	return size / 2 + Vector2(offset.x, offset.z) * get_pixels_per_meter()
 
 # The way something is facing, seen from above

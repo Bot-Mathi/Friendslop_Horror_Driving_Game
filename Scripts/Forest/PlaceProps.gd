@@ -27,10 +27,10 @@ func _ready():
 func place_fences():
 	for i in fence_count:
 		var side = [-1, 1].pick_random()
-		var first_point = randi_range(0, map._road_points.size() - 1)
+		var first_point = randi_range(0, map._road_points.size() - fence_length * 3 - 2)
 		for piece in fence_length:
-			var start = get_road_side(first_point + piece * 3, side, fence_distance)
-			var end = get_road_side(first_point + piece * 3 + 3, side, fence_distance)
+			var start = map.get_road_side(first_point + piece * 3, side, fence_distance)
+			var end = map.get_road_side(first_point + piece * 3 + 3, side, fence_distance)
 			# If it jumps far, the next point is on another road
 			if start.distance_to(end) > 5 or not is_free((start + end) / 2, 2.0):
 				continue
@@ -44,13 +44,13 @@ func place_fences():
 
 func place_signs():
 	for i in range(distance_between_signs / 2, map._road_points.size(), distance_between_signs):
-		var pos = get_road_side(i, -1, sign_distance)
+		var pos = map.get_road_side(i, -1, sign_distance)
 		if not is_free(pos, 3.0):
 			continue
 		var new_sign = signs.pick_random().instantiate()
 		new_sign.position = map.get_ground_point(pos)
-		var to_start = map._road_points[i].direction_to(map._road_points[i - 1])
-		new_sign.rotation.y = to_start.angle_to(Vector2.DOWN) # Faces the cars coming from the start
+		var backwards = map._road_points[i].direction_to(map._road_points[i - 1])
+		new_sign.rotation.y = backwards.angle_to(Vector2.DOWN) # Faces the cars that drive on this side of the road
 		add_child(new_sign)
 
 func place_logs():
@@ -63,12 +63,6 @@ func place_logs():
 		var new_log = logs.pick_random().instantiate()
 		new_log.transform = map.get_ground_transform(pos, randf_range(0, TAU))
 		add_child(new_log)
-
-# A position next to the road. side is -1 for the right side, and 1 for the left side
-func get_road_side(i : int, side : int, distance : float) -> Vector2:
-	i = clamp(i, 0, map._road_points.size() - 2)
-	var direction = map._road_points[i].direction_to(map._road_points[i + 1])
-	return map._road_points[i] + direction.orthogonal() * side * (map.road_width / 2 + distance)
 
 # Is there room for something here, without standing on a road, a trail or something else
 func is_free(pos : Vector2, room : float) -> bool:

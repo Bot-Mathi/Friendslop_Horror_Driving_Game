@@ -1,36 +1,44 @@
 extends Node3D
 
 const CELL_SIZE = 2.0 # Meters between each point in the ground
-const ROAD_COLUMNS = [-1, 0, 1] # Left, middle and right
+const SQUARE_CELLS = 20 # The ground and the rubble are split into squares this wide, so only the ones the camera sees are drawn
+const PARKING_LENGTH = 7.0 # Meters each parked car has for itself
+const BUILDING_ROOM = 13.0 # How far there is empty, flat ground to all sides of the middle of a building
+const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters to get back to the normal height
 
 @export var map_seed : int = 0 # 0 gives a new map each run. The same number always gives the same map
-@export var map_width : float = 500.0
-@export var map_length : float = 800.0
+@export_range(400, 1000) var map_width : float = 500.0
+@export_range(400, 1000) var map_length : float = 800.0
 
 @export_group("Roads")
-@export var road_width : float = 9.0
-@export var road_rows : int = 7 # How many times the roads can split on the way to the end
-@export var main_roads : int = 3 # These go all the way from the start to the end
-@export var extra_roads : int = 8 # These are short cuts and dead ends
+@export_range(5, 12) var road_width : float = 9.0
+@export_range(90, 150) var road_spacing : float = 120.0 # Meters between the places where roads meet. Lower gives more and shorter roads
+@export_range(0, 1) var road_loops : float = 0.5 # 0 gives many dead ends, 1 gives many ways to drive around in circles
+@export_range(1, 8) var parking_spots : int = 8 # The road has room for this many cars in a row where the players start
 @export var road_height : float = 20.0 # The big, long hills. Both the roads and the forest follow them
 @export var road_noise : FastNoiseLite
 @export var rubble : MultiMeshInstance3D # Draws all the small stones along the road
-@export var rubble_amount : int = 6 # Stones for each ground point at the edge of the road
+@export_range(0, 12) var rubble_amount : int = 6 # Stones for each ground point at the edge of the road
 
 @export_group("Trails")
-@export var trail_count : int = 12
-@export var trail_width : float = 4.0
+@export_range(0, 40) var trail_count : int = 12
+@export_range(2, 8) var trail_width : float = 4.0
+
+@export_group("Buildings")
+@export var garage : Node3D # Don's garage
+@export var gas_station : PackedScene
+@export_range(0, 8) var gas_station_count : int = 3 # There can be fewer, if the map is too small for all of them
 
 @export_group("Forest")
 @export var trees : Array[PackedScene]
-@export var tree_spacing : int = 3 # How many cells each tree has for itself. Lower is more dense, but not below 2
+@export_range(2, 10) var tree_spacing : int = 3 # How many cells each tree has for itself. Lower is more dense
 @export var tree_view_distance : float = 150.0 # Trees further away are not drawn. The fog hides it
 @export var bush : PackedScene
-@export var bush_amount : float = 0.3 # 0 is no bushes, 1 is a bush next to every tree
+@export_range(0, 1) var bush_amount : float = 0.3 # 0 is no bushes, 1 is a bush next to every tree
 @export var hill_height : float = 5.0
-@export var hill_distance : float = 24.0 # How far from the road the hills have full height
+@export_range(15, 40) var hill_distance : float = 24.0 # How far from the road the hills have full height
 @export var hill_noise : FastNoiseLite
-@export var mud_amount : float = 0.4 # 0 is only grass, 1 is only mud
+@export_range(0, 1) var mud_amount : float = 0.4 # 0 is only grass, 1 is only mud
 @export var mud_noise : FastNoiseLite
 
 @export_group("Cliff")
@@ -50,9 +58,17 @@ var _road_distances : PackedFloat32Array # How far it is to the middle of the ne
 var _trail_distances : PackedFloat32Array # The same for the dirt trails
 var _road_points : Array[Vector2] # Points along the middle of all the roads, 1 meter apart
 
-# The places where roads can meet. The key is (column, row), and row 0 is the start
-var _road_places = {}
-var _road_angles = {}
+# The places where roads meet. They have no order, so no place is the start or the end
+var _road_places : Array[Vector2]
+var _connections = {} # For each place, all the places it has a road to
+var _roads = [] # The two places each road goes between
+var _road_middles : Array[int] # Where the middle of each road is in _road_points
+
+# The start and the buildings are next to the middle of a road. The side is 1 or -1, like in get_road_side
+var _start_point : int
+var _start_side : int
+var _building_points : Array[int] # The first one is Don's garage, and the rest are gas stations
+var _building_positions : Array[Vector2]
 
 func _ready():
 	if map_seed == 0:
@@ -66,7 +82,10 @@ func _ready():
 	_points_x = int(map_width / CELL_SIZE) + 1
 	_points_z = int(map_length / CELL_SIZE) + 1
 
+	make_road_places()
 	make_roads()
+	choose_start()
+	choose_building_places()
 	make_trails()
 	make_heights()
 	make_ground()
@@ -74,65 +93,156 @@ func _ready():
 	plant_trees()
 	plant_bushes()
 	place_car_and_player()
+	place_buildings()
 
 # ---- Roads ----
+
+# Find random places all over the map, that are not too close to the cliff or to each other
+func make_road_places():
+	for i in 3000: # Many of the random places don't fit, so try a lot of times
+		var place = Vector2(randf_range(-0.5, 0.5) * map_width, randf_range(-0.5, 0.5) * map_length)
+		if get_edge(place) < 0.75 and is_place_free(place):
+			_road_places.append(place)
+			_connections[place] = []
+
+func is_place_free(place : Vector2) -> bool:
+	for other in _road_places:
+		if place.distance_to(other) < road_spacing:
+			return false
+	return true
 
 func make_roads():
 	_road_distances.resize(_points_x * _points_z)
 	_road_distances.fill(hill_distance)
 
-	for row in road_rows:
-		for column in ROAD_COLUMNS:
-			var z = lerp(0.4, -0.4, row / (road_rows - 1.0)) * map_length
-			var x = column * map_width * 0.3 * cos(z / map_length * PI) # Narrow at the start and the end
-			var random_offset = Vector2(randf_range(-20, 20), randf_range(-20, 20))
-			_road_places[Vector2i(column, row)] = Vector2(x, z) + random_offset
-			_road_angles[Vector2i(column, row)] = randf_range(-0.6, 0.6)
-	_road_angles[Vector2i(0, 0)] = 0.0 # The car starts here, so the road has to be straight
+	# A new road always starts from a place that already has a road, so everything is connected
+	var pairs = get_neighbor_pairs()
+	var connected_places = [_road_places[0]]
+	for i in 3000:
+		var pair = pairs.pick_random()
+		if (pair[0] in connected_places) != (pair[1] in connected_places) and is_road_free(pair[0], pair[1]):
+			connect_places(pair[0], pair[1])
+			connected_places.append(pair[1] if pair[0] in connected_places else pair[0])
 
-	# The main roads pick a random way to the end, so they split up and meet again
-	var places_with_road = []
-	for i in main_roads:
-		var place = Vector2i(0, 0)
-		for row in range(1, road_rows):
-			var next = Vector2i(clamp(place.x + randi_range(-1, 1), -1, 1), row)
-			if row == road_rows - 1:
-				next.x = 0
-			add_road(place, next)
-			places_with_road.append(next)
-			place = next
+	# Now there is only one way to get everywhere. These roads make it possible to drive in circles
+	for pair in pairs:
+		if randf() < road_loops and pair[0] in connected_places and pair[1] in connected_places and is_road_free(pair[0], pair[1]):
+			connect_places(pair[0], pair[1])
 
-	# The extra roads start from a place that already has a road, so everything is connected
-	for i in extra_roads:
-		var from = places_with_road.pick_random()
-		var step = [Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 0), Vector2i(1, 0)].pick_random()
-		if _road_places.has(from + step):
-			add_road(from, from + step)
-			places_with_road.append(from + step)
+	for road in _roads:
+		add_road(road[0], road[1])
 
-func add_road(from : Vector2i, to : Vector2i):
-	var start = _road_places[from]
-	var end = _road_places[to]
+# Splits the map into triangles with a place in each corner. Roads along the sides of them never cross each other
+func get_neighbor_pairs() -> Array:
+	var pairs = []
+	var corners = Geometry2D.triangulate_delaunay(_road_places)
+	for i in range(0, corners.size(), 3):
+		for side in [[0, 1], [1, 2], [2, 0]]:
+			var from = _road_places[corners[i + side[0]]]
+			var to = _road_places[corners[i + side[1]]]
+			if not [from, to] in pairs and not [to, from] in pairs:
+				pairs.append([from, to])
+	return pairs
 
-	# Roads leave a place either forwards or sideways. This makes them split and join smoothly
-	var direction = Vector2(0, -1)
-	if from.y == to.y:
-		direction = Vector2(to.x - from.x, 0)
-	var bend = direction * start.distance_to(end) * 0.4
+func connect_places(from : Vector2, to : Vector2):
+	_connections[from].append(to)
+	_connections[to].append(from)
+	_roads.append([from, to])
 
+# Two roads from the same place have to go in different directions, so they never lie on top of each other
+func is_road_free(from : Vector2, to : Vector2) -> bool:
+	for other in _connections[from]:
+		if abs((to - from).angle_to(other - from)) < 0.8:
+			return false
+	for other in _connections[to]:
+		if abs((from - to).angle_to(other - to)) < 0.8:
+			return false
+	return true
+
+func add_road(from : Vector2, to : Vector2):
+	var bend = from.distance_to(to) * 0.4
 	var curve = Curve2D.new()
 	curve.bake_interval = 1.0
-	curve.add_point(start, Vector2.ZERO, bend.rotated(_road_angles[from]))
-	curve.add_point(end, -bend.rotated(_road_angles[to]))
-	for road_point in curve.get_baked_points():
+	curve.add_point(from, Vector2.ZERO, get_road_direction(from, to) * bend)
+	curve.add_point(to, get_road_direction(to, from) * bend)
+
+	var points = curve.get_baked_points()
+	_road_middles.append(_road_points.size() + points.size() / 2)
+	for road_point in points:
 		_road_points.append(road_point)
 		update_distances(_road_distances, road_point)
 
-# Trails go from one random place on the roads to another, through the forest
-func make_trails():
+# The direction a road leaves a place in
+func get_road_direction(from : Vector2, to : Vector2) -> Vector2:
+	# If there only is one other road here, the two roads become one long, smooth road
+	for other in _connections[from]:
+		if other != to and _connections[from].size() == 2:
+			return other.direction_to(to)
+	return from.direction_to(to).rotated(randf_range(-0.2, 0.2))
+
+# A position next to the road. side is -1 for the right side, and 1 for the left side
+func get_road_side(i : int, side : int, distance : float) -> Vector2:
+	i = clamp(i, 0, _road_points.size() - 2)
+	var direction = _road_points[i].direction_to(_road_points[i + 1])
+	return _road_points[i] + direction.orthogonal() * side * (road_width / 2 + distance)
+
+# The side of the road that is closest to the middle of the map, so there is no cliff
+func get_inner_side(i : int) -> int:
+	return 1 if get_road_side(i, 1, 0).length() < get_road_side(i, -1, 0).length() else -1
+
+# The players start at a random road. The ground there counts as a trail,
+# so it becomes dirt, and nothing else is placed on it
+func choose_start():
 	_trail_distances.resize(_points_x * _points_z)
 	_trail_distances.fill(hill_distance)
 
+	_start_point = _road_middles.pick_random()
+	_start_side = get_inner_side(_start_point)
+	var row_length = int(parking_spots * PARKING_LENGTH)
+	for i in range(-row_length / 2, row_length / 2):
+		update_distances(_trail_distances, get_road_side(_start_point + i, _start_side, 2.0))
+
+func choose_building_places():
+	# Don's garage is at one of the roads far away from the start
+	sort_by_space(_road_middles)
+	add_building(_road_middles.slice(_road_middles.size() / 2).pick_random())
+
+	# Each gas station takes the road that is furthest away from the start and all the other buildings
+	for i in gas_station_count:
+		sort_by_space(_road_middles)
+		if get_space(_road_middles.back()) < BUILDING_ROOM * 2 + BUILDING_SLOPE:
+			break # No more room. The hills around two buildings would mix
+		add_building(_road_middles.back())
+
+func add_building(point : int):
+	var building = get_building_position(point)
+	_building_points.append(point)
+	_building_positions.append(building)
+	for z in _points_z: # The ground around it counts as a trail, like at the start
+		for x in _points_x:
+			var i = get_index_at(x, z)
+			var distance = get_ground_position(x, z).distance_to(building) - BUILDING_ROOM
+			_trail_distances[i] = min(_trail_distances[i], max(distance, 0))
+
+func get_building_position(point : int) -> Vector2:
+	return get_road_side(point, get_inner_side(point), BUILDING_ROOM)
+
+# The roads with the most space for a building come last
+func sort_by_space(points : Array[int]):
+	points.sort_custom(func(a, b): return get_space(a) < get_space(b))
+
+# How far a building at this road would be from the start and the closest building
+func get_space(point : int) -> float:
+	var pos = get_building_position(point)
+	if _road_distances[get_index_near(pos)] < BUILDING_ROOM:
+		return 0.0 # Another road is too close
+	var space = pos.distance_to(_road_points[_start_point])
+	for building in _building_positions:
+		space = min(space, pos.distance_to(building))
+	return space
+
+# Trails go from one random place on the roads to another, through the forest
+func make_trails():
 	var trails_made = 0
 	for i in 1000: # Many of the random trails don't fit, so try a lot of times
 		if trails_made == trail_count:
@@ -149,7 +259,8 @@ func is_trail_free(start : Vector2, end : Vector2) -> bool:
 		var i = get_index_near(start.lerp(end, part))
 		if _road_distances[i] < 15 or _trail_distances[i] < 15:
 			return false
-	return true
+	# The start, the buildings and the other trails need some space too
+	return _trail_distances[get_index_near(start)] > 15 and _trail_distances[get_index_near(end)] > 15
 
 func add_trail(start : Vector2, end : Vector2):
 	var bend = (end - start) * 0.4
@@ -203,12 +314,18 @@ func get_ground_transform(pos : Vector2, angle : float) -> Transform3D:
 	var lean = Basis(Quaternion(Vector3.UP, normal))
 	return Transform3D(lean * Basis(Vector3.UP, angle), get_ground_point(pos))
 
+# The map is an oval. This is 0 in the middle of it, and 1 at the edge
+func get_edge(pos : Vector2) -> float:
+	return Vector2(pos.x / map_width * 2, pos.y / map_length * 2).length()
+
 # 0 is inside the playing area, 1 is on top of the cliff
 func get_cliff(pos : Vector2) -> float:
-	# The playing area is an oval. This is 0 in the middle of the map, and 1 at the edge
-	var edge = Vector2(pos.x / map_width * 2, pos.y / map_length * 2).length()
+	var edge = get_edge(pos)
 	edge += cliff_noise.get_noise_2dv(pos) * 0.1 # Makes the cliff zig-zag
 	return smoothstep(0.91, 0.94, edge)
+
+func get_big_hill(pos : Vector2) -> float:
+	return road_noise.get_noise_2dv(pos) * road_height
 
 func make_heights():
 	_heights.resize(_points_x * _points_z)
@@ -218,8 +335,12 @@ func make_heights():
 			var pos = get_ground_position(x, z)
 			# The road only has soft slopes. The hills get higher when you get away from the road
 			var hill_amount = smoothstep(road_width / 2 + 1, hill_distance, _road_distances[i])
-			_heights[i] = road_noise.get_noise_2dv(pos) * road_height
+			_heights[i] = get_big_hill(pos)
 			_heights[i] += hill_noise.get_noise_2dv(pos) * hill_height * hill_amount
+			# The ground is completely flat at a building, and slowly gets its normal height around it
+			for building in _building_positions:
+				var normal_amount = smoothstep(BUILDING_ROOM, BUILDING_ROOM + BUILDING_SLOPE, pos.distance_to(building))
+				_heights[i] = lerp(get_big_hill(building), _heights[i], normal_amount)
 			_heights[i] += get_cliff(pos) * cliff_height * hill_amount
 
 func make_ground():
@@ -253,23 +374,62 @@ func make_ground():
 					type = "Dirt"
 				triangles[type].append_array(triangle)
 
+	# The ground that the car and the player stand on. It is invisible
 	for type in triangles:
-		var arrays = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = vertices
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		arrays[Mesh.ARRAY_TEX_UV2] = trail_uvs
-		arrays[Mesh.ARRAY_INDEX] = triangles[type]
+		var corners : PackedVector3Array
+		for i in triangles[type]:
+			corners.append(vertices[i])
+		var shape = CollisionShape3D.new()
+		shape.shape = ConcavePolygonShape3D.new()
+		shape.shape.set_faces(corners)
 
-		var ground = MeshInstance3D.new()
+		var ground = StaticBody3D.new()
 		ground.name = type
-		ground.mesh = ArrayMesh.new()
-		ground.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		ground.material_override = ground_material
+		ground.add_to_group(type)
+		ground.add_child(shape)
 		add_child(ground)
-		ground.create_trimesh_collision() # Adds a StaticBody3D as a child
-		ground.get_child(0).add_to_group(type)
+
+	# The ground that you see
+	for z in range(0, _points_z - 1, SQUARE_CELLS):
+		for x in range(0, _points_x - 1, SQUARE_CELLS):
+			draw_ground_square(x, z, vertices, normals, uvs, trail_uvs)
+
+func draw_ground_square(start_x : int, start_z : int, vertices, normals, uvs, trail_uvs):
+	var end_x = min(start_x + SQUARE_CELLS, _points_x - 1)
+	var end_z = min(start_z + SQUARE_CELLS, _points_z - 1)
+	var points_in_row = end_x - start_x + 1
+
+	# Copy the points that are inside this square
+	var square_vertices : PackedVector3Array
+	var square_normals : PackedVector3Array
+	var square_uvs : PackedVector2Array
+	var square_trail_uvs : PackedVector2Array
+	var triangles : PackedInt32Array
+	for z in range(start_z, end_z + 1):
+		for x in range(start_x, end_x + 1):
+			var i = get_index_at(x, z)
+			if x < end_x and z < end_z:
+				var corner = square_vertices.size() # The number this point gets in the square
+				var below = corner + points_in_row
+				triangles.append_array([corner, corner + 1, below, corner + 1, below + 1, below])
+			square_vertices.append(vertices[i])
+			square_normals.append(normals[i])
+			square_uvs.append(uvs[i])
+			square_trail_uvs.append(trail_uvs[i])
+
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = square_vertices
+	arrays[Mesh.ARRAY_NORMAL] = square_normals
+	arrays[Mesh.ARRAY_TEX_UV] = square_uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = square_trail_uvs
+	arrays[Mesh.ARRAY_INDEX] = triangles
+
+	var square = MeshInstance3D.new()
+	square.mesh = ArrayMesh.new()
+	square.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	square.material_override = ground_material
+	add_child(square)
 
 func get_normal(x : int, z : int) -> Vector3:
 	var left = _heights[get_index_at(max(x - 1, 0), z)]
@@ -282,11 +442,11 @@ func get_normal(x : int, z : int) -> Vector3:
 func get_mud(pos : Vector2) -> float:
 	return (mud_noise.get_noise_2dv(pos) + 1) / 2 - (1 - mud_amount)
 
-# ---- Rubble, trees, car and player ----
+# ---- Rubble, trees, car, player and buildings ----
 
 # Small stones along the edge of the road. They have no collision, so the car just drives over them
 func place_rubble():
-	var stones = []
+	var stones = {} # One list for each square of the map
 	for z in _points_z:
 		for x in _points_x:
 			var i = get_index_at(x, z)
@@ -300,11 +460,18 @@ func place_rubble():
 				var pos = get_ground_position(x, z)
 				var size = Vector3(randf_range(0.5, 1.5), randf_range(0.3, 0.8), randf_range(0.5, 1.5)) * randf_range(0.5, 1.5)
 				var stone_basis = Basis(Vector3.UP, randf_range(0, TAU)).scaled_local(size)
-				stones.append(Transform3D(stone_basis, Vector3(pos.x, _heights[i], pos.y) + offset))
+				var square = Vector2i(x / SQUARE_CELLS, z / SQUARE_CELLS)
+				stones.get_or_add(square, []).append(Transform3D(stone_basis, Vector3(pos.x, _heights[i], pos.y) + offset))
 
-	rubble.multimesh.instance_count = stones.size()
-	for i in stones.size():
-		rubble.multimesh.set_instance_transform(i, stones[i])
+	# The Rubble node is empty. Every square gets a copy of it with its own stones
+	for square in stones:
+		var square_rubble = rubble.duplicate()
+		square_rubble.multimesh = rubble.multimesh.duplicate()
+		square_rubble.multimesh.instance_count = stones[square].size()
+		for i in stones[square].size():
+			square_rubble.multimesh.set_instance_transform(i, stones[square][i])
+		square_rubble.visibility_range_end = tree_view_distance + SQUARE_CELLS * CELL_SIZE * 0.7 # It is measured from the middle of the square
+		add_child(square_rubble)
 
 func plant_trees():
 	# Each tree gets its own square of cells. It never stands in the last cell,
@@ -346,8 +513,25 @@ func plant_bushes():
 			new_bush.view_distance = tree_view_distance
 			add_child(new_bush)
 
+# The car is parked first in the row, and the rest of the row is behind it.
+# It is on the right side of the road, so the player stands on the road next to the driver's door
 func place_car_and_player():
-	var start = _road_places[Vector2i(0, 0)]
-	var height = road_noise.get_noise_2dv(start) * road_height
-	car.global_position = Vector3(start.x, height + 0.5, start.y)
-	player.global_position = car.global_position + Vector3(-3, 1, 0)
+	var forward = -_start_side # 1 is the way the road points go, and -1 is the opposite way
+	var first = _start_point + forward * int((parking_spots - 1) * PARKING_LENGTH / 2)
+	var back = get_ground_point(get_road_side(first - forward, _start_side, 2.0))
+	var front = get_ground_point(get_road_side(first + forward, _start_side, 2.0))
+	car.global_position = (back + front) / 2 + Vector3.UP * 0.5
+	car.global_basis = Basis.looking_at(front - back)
+	player.global_position = car.to_global(Vector3(-3, 1, 0))
+
+func place_buildings():
+	for i in _building_points.size():
+		var building = garage
+		if i > 0:
+			building = gas_station.instantiate()
+			add_child(building)
+
+		building.global_position = get_ground_point(_building_positions[i])
+		# The open side is towards the road
+		var to_road = _road_points[_building_points[i]] - _building_positions[i]
+		building.global_basis = Basis.looking_at(Vector3(to_road.x, 0, to_road.y))
