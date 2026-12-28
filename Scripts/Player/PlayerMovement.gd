@@ -42,6 +42,9 @@ const HIT_UP_SPEED = 4.0 # How fast you fly up when a car drives into you
 const TAZED_TIME = 8.0 # Seconds you are paralyzed. It is also how long the "Tazed" animation is
 const KNEEL_DEPTH = 0.4 # How far down your head goes when you fall to your knees
 
+const CABLES = preload("res://Scenes/Car/Cables.tscn")
+const BATTERY_REACH = 0.3 # How many meters from the battery you can look, and still use the cables
+
 const NETWORK_SMOOTHING = 15.0 # How fast your friends glide to their new position. Lower is smoother, but more behind
 
 
@@ -72,6 +75,8 @@ var is_reading : bool = false # Holding the book with all the parts and switches
 var carried : RigidBody3D # The car part in your hands
 var _place : Node3D # The empty place on the car you look at, where the part fits
 var _place_timer : float = 0.0 # Seconds you have held E to put the part on
+
+var cables : Node3D # The cables in your hands, from the battery in a car (Cables.gd)
 
 var is_down : bool = false # Fell out of the car, and not standing yet
 var _lying : float = 0.0 # 1 is flat on the stomach, 0 is standing
@@ -164,6 +169,10 @@ func _input(event: InputEvent) -> void:
 		if carried != null:
 			if _place == null: # Otherwise you are putting it on
 				drop_part.rpc()
+		elif get_battery_car() != null:
+			ask_to_use_cables.rpc_id(1, get_battery_car().get_path())
+		elif cables != null:
+			drop_part.rpc()
 		elif can_interact():
 			var body = RAYCAST_VISION.get_collider()
 			print_debug(RAYCAST_VISION.get_collider())
@@ -315,7 +324,7 @@ func leave_car():
 @rpc("any_peer", "call_local")
 func ask_to_take_part(part_path : NodePath):
 	var part = get_node_or_null(part_path)
-	if part != null and part.carrier == null and carried == null:
+	if part != null and part.carrier == null and carried == null and cables == null:
 		take_part.rpc(part_path)
 
 @rpc("any_peer", "call_local")
@@ -323,11 +332,14 @@ func take_part(part_path : NodePath):
 	carried = get_node(part_path)
 	carried.pick_up(self)
 
+# Also drops the cables
 @rpc("call_local")
 func drop_part():
 	if carried != null:
 		carried.drop()
 		carried = null
+	if cables != null:
+		cables.remove()
 
 # Hold E to put the part you carry on a car. Heavy parts take longer
 func put_on_part(delta : float):
@@ -354,13 +366,20 @@ func put_on_part(delta : float):
 
 # The place on the car where the part in your hands fits
 func get_place() -> Node3D:
-	if carried == null or is_down or not RAYCAST_VISION.is_colliding():
+	var vehicle = get_vehicle()
+	if carried == null or is_down or vehicle == null:
+		return null
+	return vehicle.PARTS.get_free_place(carried.type, RAYCAST_VISION.get_collision_point())
+
+# The vehicle you look at. It is null if you look at something else
+func get_vehicle() -> RigidBody3D:
+	if not RAYCAST_VISION.is_colliding():
 		return null
 	var body = RAYCAST_VISION.get_collider()
 	var vehicle = body if body.is_in_group("Car") else body.owner # The seats are also bodies, and the car owns them
 	if vehicle == null or not vehicle.is_in_group("Car"):
 		return null
-	return vehicle.PARTS.get_free_place(carried.type, RAYCAST_VISION.get_collision_point())
+	return vehicle
 
 @rpc("any_peer", "call_local")
 func ask_to_put_on(place_path : NodePath):
@@ -374,6 +393,55 @@ func put_on(place_path : NodePath):
 	place.owner.PARTS.put_on(place, carried)
 	carried.queue_free()
 	carried = null
+
+# ---- Cables between two batteries ----
+
+# The vehicle with the battery you look at. It is null if you can't reach the battery
+func get_battery_car() -> RigidBody3D:
+	var vehicle = get_vehicle()
+	if vehicle == null or driving or is_down or is_tazed or caught_by != null or _held_door != null:
+		return null
+	var battery = vehicle.PARTS.get_open_battery()
+	if battery == null:
+		return null
+
+	# How close to the battery you look. The car's box is around the battery, so the raycast can't hit it
+	var eyes = CAMERA.global_position
+	var end = RAYCAST_VISION.to_global(RAYCAST_VISION.target_position)
+	var closest = Geometry3D.get_closest_point_to_segment(battery.global_position, eyes, end)
+	return vehicle if closest.distance_to(battery.global_position) < BATTERY_REACH else null
+
+# Only the host answers this, so everyone agrees on where the cables are
+@rpc("any_peer", "call_local")
+func ask_to_use_cables(car_path : NodePath):
+	var vehicle = get_node(car_path)
+	if vehicle.PARTS.get_open_battery() == null or carried != null:
+		return
+	if vehicle.cables != null:
+		vehicle.remove_cables.rpc()
+	elif cables != null:
+		connect_cables.rpc(car_path)
+	else:
+		take_cables.rpc(car_path)
+
+@rpc("any_peer", "call_local")
+func take_cables(car_path : NodePath):
+	var vehicle = get_node(car_path)
+	cables = CABLES.instantiate()
+	cables.take(vehicle, self)
+	vehicle.add_sibling(cables)
+
+@rpc("any_peer", "call_local")
+func connect_cables(car_path : NodePath):
+	if cables != null:
+		cables.connect_to(get_node(car_path))
+
+func get_cables_text(vehicle : RigidBody3D) -> String:
+	if vehicle.cables != null:
+		return "PRESS (E) TO REMOVE CABLES"
+	if cables != null:
+		return "PRESS (E) TO CONNECT CABLES"
+	return "PRESS (E) TO TAKE CABLES"
 
 # Everything that hurts the player calls this
 func take_damage(damage : float):
@@ -697,6 +765,12 @@ func update_interact_text():
 	if carried != null:
 		INTERACT_TEXT.visible = true
 		INTERACT_TEXT.text = "PRESS (E) TO DROP" if _place == null else "HOLD (E)"
+		return
+
+	var battery_car = get_battery_car()
+	if battery_car != null or cables != null:
+		INTERACT_TEXT.visible = true
+		INTERACT_TEXT.text = "PRESS (E) TO DROP" if battery_car == null else get_cables_text(battery_car)
 		return
 
 	INTERACT_TEXT.visible = _held_door == null and can_interact()

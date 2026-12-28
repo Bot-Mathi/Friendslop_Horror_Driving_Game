@@ -1,7 +1,8 @@
 extends "res://Scripts/Car/car.gd"
 
 # The police car drives slowly along the roads with two dead policemen inside.
-# When its light hits a car that someone drives, it works like an EMP: The battery in that car dies, and the siren starts.
+# When its light hits a car that is turned on, it works like an EMP: The battery in that car dies, and the siren starts.
+# If you turn off the engine and the lights in the book before that, they drive past you.
 # Then they drive to it, and walk over to look inside. Policeman.gd is what they do on foot.
 # While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
 # Only the host decides what the police do. Without a map there is no police, so the car is free to drive
@@ -14,7 +15,7 @@ const POLICE = -1 # The driver and passenger when the policemen sit there. Playe
 @export var policeman : PackedScene
 @export var patrol_speed : float = 6.0 # Meters per second. Multiply by 3.6 to get km/h
 @export var turn_speed : float = 3.0 # The speed in sharp turns
-@export var light_range : float = 18.0 # How close a car has to be before its battery dies
+@export var light_range : float = 25.0 # How close a car has to be before its battery dies
 @export var emp_brake : float = 4.0 # How fast a dead car stops, in m/s each second. Otherwise it could roll away down a hill
 @export var stop_distance : float = 10.0 # How close they park to the car they stopped
 @export var wait_time : float = 3.0 # Seconds before the policemen get out
@@ -97,6 +98,7 @@ func set_police_inside(inside : bool):
 		PARTS.battery_is_dead = false # They may have stopped a thief with the tazer
 		switches["Lights"] = true
 		switches["Siren light"] = true
+		switches["Open hood"] = false
 		control_from(1) # The last player who drove it may still have control
 
 func _physics_process(delta: float) -> void:
@@ -134,10 +136,16 @@ func _physics_process(delta: float) -> void:
 
 func look_for_cars():
 	for car in get_tree().get_nodes_in_group("Car"):
-		if car.driver > 0 and not has_other_police(car) and global_position.distance_to(car.global_position) < light_range:
+		if is_turned_on(car) and not has_other_police(car) and global_position.distance_to(car.global_position) < light_range:
 			_wait_timer = 0.0
 			trigger_emp.rpc(car.get_path())
 			return
+
+# It doesn't matter if someone sits in it. The police cars leave each other alone, unless a player has stolen one
+func is_turned_on(car : RigidBody3D) -> bool:
+	if car.is_in_group("Police") and car.driver <= 0:
+		return false
+	return car.is_on("Engine") or car.is_on("Lights")
 
 # Another police car has already stopped it
 func has_other_police(car : RigidBody3D) -> bool:

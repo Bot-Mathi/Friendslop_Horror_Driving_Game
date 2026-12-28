@@ -55,6 +55,18 @@ func has_part(part_name : String) -> bool:
 		return false
 	return parts.any(func(part): return part.name == part_name and not part in missing)
 
+func get_battery() -> Node3D:
+	for part in parts:
+		if part.name == "Battery":
+			return part
+	return null
+
+# The battery, if you can reach it. It is null if the hood is closed, or if the battery is gone
+func get_open_battery() -> Node3D:
+	var battery = get_battery()
+	var is_closed = has_part("Hood") and not CAR.switches["Open hood"]
+	return null if is_closed or battery in missing else battery
+
 # How much of the vehicle is left. 100 is everything, and 0 is nothing
 func get_condition() -> float:
 	var all = 0.0

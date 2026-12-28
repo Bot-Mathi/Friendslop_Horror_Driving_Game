@@ -22,7 +22,7 @@ func copy_model(part : Node3D):
 			child.material_overlay = SHINE
 		else:
 			child.free()
-	model.get_child(0).rotation = Vector3.ZERO # The door could be open
+	model.get_child(0).transform = Transform3D() # The door or the hood could be open
 	model.show()
 	add_child(model)
 

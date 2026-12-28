@@ -176,9 +176,9 @@ func hold_book():
 			var pose = HOLD_BOOK.rotation_track_interpolate(track, 0)
 			SKELETON.set_bone_pose_rotation(bone, SKELETON.get_bone_pose_rotation(bone).slerp(pose, raised))
 
-# Moves both arms forward when you carry a part. The pose is from the Drive animation, where they hold the steering wheel
+# Moves both arms forward when you carry a part or the cables. The pose is from the Drive animation, where they hold the steering wheel
 func carry_part(skeleton : Skeleton3D):
-	if PLAYER.carried == null:
+	if PLAYER.carried == null and PLAYER.cables == null:
 		return
 
 	var drive = BODY_ANIMATION.get_animation("Drive")

@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/Cables.gd" id="cables"]
+
+[sub_resource type="StandardMaterial3D" id="RedRubber"]
+albedo_color = Color(0.55, 0.04, 0.03, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="BlackRubber"]
+albedo_color = Color(0.03, 0.03, 0.03, 1)
+roughness = 0.6
+
+[sub_resource type="BoxMesh" id="RedPiece"]
+material = SubResource("RedRubber")
+size = Vector3(0.012, 0.012, 1)
+
+[sub_resource type="BoxMesh" id="BlackPiece"]
+material = SubResource("BlackRubber")
+size = Vector3(0.012, 0.012, 1)
+
+[sub_resource type="BoxMesh" id="RedClamp"]
+material = SubResource("RedRubber")
+size = Vector3(0.025, 0.06, 0.035)
+
+[sub_resource type="BoxMesh" id="BlackClamp"]
+material = SubResource("BlackRubber")
+size = Vector3(0.025, 0.06, 0.035)
+
+[sub_resource type="MultiMesh" id="RedPieces"]
+resource_local_to_scene = true
+transform_format = 1
+mesh = SubResource("RedPiece")
+
+[sub_resource type="MultiMesh" id="BlackPieces"]
+resource_local_to_scene = true
+transform_format = 1
+mesh = SubResource("BlackPiece")
+
+[node name="Cables" type="Node3D"]
+script = ExtResource("cables")
+
+[node name="Red" type="MultiMeshInstance3D" parent="."]
+top_level = true
+multimesh = SubResource("RedPieces")
+
+[node name="Clamp1" type="MeshInstance3D" parent="Red"]
+mesh = SubResource("RedClamp")
+
+[node name="Clamp2" type="MeshInstance3D" parent="Red"]
+mesh = SubResource("RedClamp")
+
+[node name="Black" type="MultiMeshInstance3D" parent="."]
+top_level = true
+multimesh = SubResource("BlackPieces")
+
+[node name="Clamp1" type="MeshInstance3D" parent="Black"]
+mesh = SubResource("BlackClamp")
+
+[node name="Clamp2" type="MeshInstance3D" parent="Black"]
+mesh = SubResource("BlackClamp")

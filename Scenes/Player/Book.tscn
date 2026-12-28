@@ -102,18 +102,18 @@ color = Color(0.16, 0.13, 0.1, 1)
 [node name="Picture" type="TextureRect" parent="Pages/Paper"]
 layout_mode = 0
 offset_left = 50.0
-offset_top = 150.0
+offset_top = 484.0
 offset_right = 790.0
-offset_bottom = 698.0
+offset_bottom = 1032.0
 expand_mode = 1
 stretch_mode = 5
 
 [node name="SwitchesTitle" type="Label" parent="Pages/Paper"]
 layout_mode = 0
 offset_left = 54.0
-offset_top = 680.0
+offset_top = 142.0
 offset_right = 400.0
-offset_bottom = 742.0
+offset_bottom = 204.0
 theme_override_font_sizes/font_size = 46
 text = "SWITCHES"
 vertical_alignment = 2
@@ -121,9 +121,9 @@ vertical_alignment = 2
 [node name="Switches" type="GridContainer" parent="Pages/Paper"]
 layout_mode = 0
 offset_left = 54.0
-offset_top = 756.0
+offset_top = 216.0
 offset_right = 154.0
-offset_bottom = 856.0
+offset_bottom = 316.0
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 columns = 4

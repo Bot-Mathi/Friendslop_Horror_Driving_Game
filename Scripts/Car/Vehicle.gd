@@ -7,6 +7,8 @@ extends RigidBody3D
 const RADIANS_TO_RPM = 60.0 / TAU
 const WIPER_ANGLE = 150.0 # How many degrees the wiper turns
 const WIPER_TIME = 1.2 # Seconds it takes to go up and down again
+const HOOD_ANGLE = 60.0 # How many degrees the hood opens
+const HOOD_SPEED = 120.0 # Degrees per second
 
 # The switches in the book (Book.gd), and the parts they need. A switch is dead when one of its parts is gone
 const SWITCH_PARTS = {
@@ -15,6 +17,7 @@ const SWITCH_PARTS = {
 	"Wiper": ["Wiper", "Battery"],
 	"Horn": ["Horn", "Battery"],
 	"Handbrake": [],
+	"Open hood": ["Hood"], # It also opens without a battery
 	"Siren light": ["Lightbar", "Battery"],
 	"Siren sound": ["Lightbar", "Battery"],
 }
@@ -68,7 +71,7 @@ var driver : int = 0
 var passenger : int = 0
 
 # True is on. They are in the same order in the book. The police car adds two more
-var switches = {"Engine": false, "Lights": true, "Wiper": false, "Horn": false, "Handbrake": true}
+var switches = {"Engine": false, "Lights": true, "Wiper": false, "Horn": false, "Handbrake": true, "Open hood": false}
 
 var handbrake_locked : bool: # E on the lever, or the switch in the book. It stays on or off when you leave the car
 	get: return switches["Handbrake"]
@@ -77,6 +80,7 @@ var handbrake_held : bool = false # Space while driving. It lets go when you do
 var handbrake_on : bool = true # True when the handbrake is locked or held
 
 var open_doors = [] # The doors someone is climbing through. The players set this
+var cables : Node3D # The cables on the battery (Cables.gd). It is null if there are none
 
 var throttle : float = 0.0
 var brake : float = 0.0
@@ -104,6 +108,7 @@ var network_spin : Vector3
 @onready var ENGINE_SOUND = $EngineSound
 @onready var HORN_SOUND = $HornSound
 @onready var WIPER = find_child("Wiper")
+@onready var HOOD = find_child("Hood")
 @onready var SYNCHRONIZER = $Synchronizer
 @onready var PARTS = $Parts
 
@@ -129,6 +134,7 @@ func _physics_process(delta: float) -> void:
 	engine_sound()
 	HORN_SOUND.stream_paused = not is_on("Horn")
 	move_wiper(delta)
+	move_hood(delta)
 
 func control_car(delta : float):
 	speed = linear_velocity.dot(-global_basis.z)
@@ -212,6 +218,19 @@ func move_wiper(delta : float):
 	if _wiper_timer > WIPER_TIME:
 		_wiper_timer = 0.0
 	WIPER.get_child(0).rotation_degrees.z = -WIPER_ANGLE * sin(PI * _wiper_timer / WIPER_TIME)
+
+# The hood turns around its back edge, next to the windshield. On the Vespa it is on the side, and turns around the bottom
+func move_hood(delta : float):
+	var model = HOOD.get_child(0)
+	var angle = -HOOD_ANGLE if switches["Open hood"] else 0.0
+	model.rotation_degrees.x = move_toward(model.rotation_degrees.x, angle, HOOD_SPEED * delta)
+	var hinge = Vector3(0, 0, model.get_aabb().position.z)
+	model.position = hinge - model.basis * hinge # Moves it back, so the hinge stays in the same place
+
+@rpc("any_peer", "call_local")
+func remove_cables():
+	if cables != null:
+		cables.remove()
 
 # ---- Missing parts ----
 
