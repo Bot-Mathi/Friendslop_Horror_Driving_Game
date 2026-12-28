@@ -39,6 +39,9 @@ const CRASH_DAMAGE = 0.5 # HP you lose for each km/h when the car crashes
 const JUMP_OUT_DAMAGE = 0.33 # The same, but when you jump out of a moving car
 const HIT_UP_SPEED = 4.0 # How fast you fly up when a car drives into you
 
+const TAZED_TIME = 8.0 # Seconds you are paralyzed. It is also how long the "Tazed" animation is
+const KNEEL_DEPTH = 0.4 # How far down your head goes when you fall to your knees
+
 const NETWORK_SMOOTHING = 15.0 # How fast your friends glide to their new position. Lower is smoother, but more behind
 
 
@@ -64,6 +67,8 @@ var is_driver : bool: # The passenger on the Vespa can become the driver, so alw
 var _held_door : StaticBody3D # The door you are holding E on
 var _door_timer : float = 0.0 # Seconds you have held E
 
+var is_reading : bool = false # Holding the book with all the parts and switches (Book.gd)
+
 var carried : RigidBody3D # The car part in your hands
 var _place : Node3D # The empty place on the car you look at, where the part fits
 var _place_timer : float = 0.0 # Seconds you have held E to put the part on
@@ -76,6 +81,10 @@ var _fall_start : Vector3 # Where you fell out of the car
 var _has_landed : bool = false # You hit the ground after you fell out
 var _hit_by : RigidBody3D # The car that knocked you over. It drives over you while you are down
 
+var _tazed_timer : float = 0.0 # Seconds left until you can move again
+var _kneel_depth : float = 0.0 # How far down your head is right now
+var is_tazed : bool:
+	get: return _tazed_timer > 0
 var caught_by : CharacterBody3D # The policeman who holds you
 
 var network_position : Vector3 # Where this player is on their own computer. The Synchronizer node sends it to everyone
@@ -93,6 +102,7 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var INTERACT_TEXT = $UserInterface/InteractText
 @onready var CAR_METER = $UserInterface/CarMeter
 @onready var HANDBRAKE_TEXT = $UserInterface/HandbrakeText
+@onready var BOOK = $Book
 @onready var STUN_BLUR = $UserInterface/StunBlur
 @onready var STAMINA_METER = $UserInterface/StaminaMeter
 @onready var HEALTH_TEXT = $UserInterface/HealthText
@@ -109,8 +119,13 @@ func _ready():
 
 # The position only comes 20 times a second, so your friends glide towards it. Otherwise it looks choppy
 func _process(delta: float) -> void:
+	_tazed_timer = max(_tazed_timer - delta, 0.0)
+	if is_down: # A car hit you
+		_tazed_timer = 0.0
+
 	if is_multiplayer_authority():
 		network_position = global_position
+		is_reading = driving and not is_tazed and _held_door == null and Input.is_action_pressed("crouch") # Ctrl
 	elif driving:
 		sit_in_car()
 	elif caught_by != null:
@@ -129,7 +144,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
 		get_tree().quit()
 
-	if caught_by != null:
+	if caught_by != null or is_tazed:
 		return
 
 	if not driving and not is_down:
@@ -447,6 +462,21 @@ func lie_down(delta : float):
 func lean_body():
 	rotation = Vector3(deg_to_rad(-90) * _lying, _fly_yaw, 0)
 
+# The policeman calls this on everyone's computer when he hits you with the tazer
+func get_tazed():
+	let_go_of_door()
+	drop_part()
+	if _is_crouching:
+		_holding_crouch = false
+		crouching(false)
+	_tazed_timer = TAZED_TIME
+
+# You are on your knees and can't move, but you can still look around
+func kneel(delta : float):
+	velocity += get_gravity() * delta
+	velocity = velocity.move_toward(Vector3(0, velocity.y, 0), ACCELERATION * delta)
+	move_and_slide()
+
 # The policeman calls this on everyone's computer when he grabs you
 func get_caught(policeman : CharacterBody3D):
 	let_go_of_door()
@@ -457,6 +487,7 @@ func get_caught(policeman : CharacterBody3D):
 		_holding_crouch = false
 		crouching(false)
 	is_down = false
+	_tazed_timer = 0.0
 	velocity = Vector3.ZERO
 	caught_by = policeman
 
@@ -489,7 +520,7 @@ func bounce(old_velocity : Vector3):
 # You can get in through any door, but only out through the one you came in.
 # The handbrake can be reached from both seats
 func can_interact() -> bool:
-	if is_down or caught_by != null or RAYCAST_VISION.is_colliding() == false:
+	if is_down or is_tazed or caught_by != null or is_reading or RAYCAST_VISION.is_colliding() == false:
 		return false
 
 	var body = RAYCAST_VISION.get_collider()
@@ -536,6 +567,8 @@ func _physics_process(delta: float) -> void:
 		lie_down(delta)
 	elif caught_by != null:
 		hang(delta)
+	elif is_tazed:
+		kneel(delta)
 	elif not driving:
 		if _held_door != null:
 			walk_to_door(delta)
@@ -610,7 +643,7 @@ func get_speed() -> float:
 
 # You can only sprint forwards
 func can_sprint() -> bool:
-	if driving or is_down or caught_by != null or _is_crouching or _is_breathless:
+	if driving or is_down or is_tazed or caught_by != null or _is_crouching or _is_breathless:
 		return false
 	return Input.is_action_pressed("sprint") and Input.get_axis("forward", "back") < 0
 
@@ -644,13 +677,23 @@ func move_head(delta : float):
 		if _is_breathless:
 			head.y += sin(Time.get_ticks_msec() * 0.005) * 0.06
 		head.y -= _land_dip
+	if _tazed_timer > TAZED_TIME - 1.5: # The electricity shakes you
+		head += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.01
 
 	CAMERA.position = CAMERA.position.lerp(head, 12 * delta)
+	_kneel_depth = lerp(_kneel_depth, KNEEL_DEPTH if _tazed_timer > 1 else 0.0, 12 * delta) # You stand up in the last second
+	if is_tazed: # Straight down, no matter where you look
+		CAMERA.position = head + CAMERA_POSITION.global_basis.inverse() * Vector3.DOWN * _kneel_depth
 	if _held_door != null:
 		CAMERA.position = get_climb_offset()
 	CAMERA.fov = lerp(CAMERA.fov, FOV_SPRINT if _is_sprinting else FOV_DEFAULT, 6 * delta)
 
 func update_interact_text():
+	if is_reading:
+		INTERACT_TEXT.visible = BOOK.help_text != ""
+		INTERACT_TEXT.text = BOOK.help_text
+		return
+
 	if carried != null:
 		INTERACT_TEXT.visible = true
 		INTERACT_TEXT.text = "PRESS (E) TO DROP" if _place == null else "HOLD (E)"
@@ -663,8 +706,8 @@ func update_interact_text():
 		INTERACT_TEXT.text = "PRESS (E)" if only_press else "HOLD (E)"
 
 func update_car_meter():
-	CAR_METER.visible = driving
-	HANDBRAKE_TEXT.visible = driving
+	CAR_METER.visible = driving and not is_reading # The book shows the same
+	HANDBRAKE_TEXT.visible = driving and not is_reading
 	if driving:
 		CAR_METER.get_node("Label").text = car.name.to_upper()
 		CAR_METER.value = car.PARTS.get_condition()

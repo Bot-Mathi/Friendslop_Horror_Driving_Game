@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Player/BookBox.gd" id="box"]
+[ext_resource type="Theme" path="res://Scenes/Player/Book_Theme.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://Models/Book/Pen_Circle.png" id="circle"]
+
+[node name="SwitchBox" type="Control"]
+custom_minimum_size = Vector2(177, 126)
+theme = ExtResource("theme")
+script = ExtResource("box")
+
+[node name="Name" type="Label" parent="."]
+layout_mode = 0
+offset_top = 6.0
+offset_right = 177.0
+offset_bottom = 40.0
+horizontal_alignment = 1
+
+[node name="On" type="Label" parent="."]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 50.0
+offset_right = 86.0
+offset_bottom = 110.0
+theme_override_font_sizes/font_size = 40
+text = "ON"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Off" type="Label" parent="."]
+layout_mode = 0
+offset_left = 90.0
+offset_top = 50.0
+offset_right = 168.0
+offset_bottom = 110.0
+theme_override_font_sizes/font_size = 40
+text = "OFF"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Honk" type="Label" parent="."]
+visible = false
+layout_mode = 0
+offset_top = 50.0
+offset_right = 177.0
+offset_bottom = 110.0
+theme_override_font_sizes/font_size = 40
+text = "HONK"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Circle" type="TextureRect" parent="."]
+layout_mode = 0
+offset_right = 92.0
+offset_bottom = 61.0
+texture = ExtResource("circle")
+expand_mode = 1

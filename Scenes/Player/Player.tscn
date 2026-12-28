@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Player/Player.glb" id="body"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Player/Player_Hands.glb" id="hands"]
 [ext_resource type="Script" path="res://Scripts/Player/Framerate.gd" id="framerate"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/Book.tscn" id="book"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_kp4af"]
 resource_local_to_scene = true
@@ -158,6 +159,9 @@ properties/11/replication_mode = 1
 properties/12/path = NodePath(".:health")
 properties/12/spawn = false
 properties/12/replication_mode = 1
+properties/13/path = NodePath(".:is_reading")
+properties/13/spawn = false
+properties/13/replication_mode = 1
 
 [node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081]
 collision_layer = 4
@@ -180,6 +184,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 target_position = Vector3(0, 0, -3)
 collision_mask = 3
 script = SubResource("GDScript_kpjcp")
+
+[node name="Book" parent="." instance=ExtResource("book")]
+transform = Transform3D(1, 0, 0, 0, 0.83867, 0.54464, 0, -0.54464, 0.83867, 0, 1.322, -0.255)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=858258908]
 libraries/ = SubResource("AnimationLibrary_e80uo")

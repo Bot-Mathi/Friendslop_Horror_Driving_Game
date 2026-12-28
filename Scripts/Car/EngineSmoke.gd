@@ -5,4 +5,4 @@ extends GPUParticles3D
 @onready var CAR = get_parent()
 
 func _process(_delta: float) -> void:
-	emitting = CAR.driver != 0 and CAR.engine_works() and not CAR.PARTS.has_part("Hood")
+	emitting = CAR.is_on("Engine") and not CAR.PARTS.has_part("Hood")

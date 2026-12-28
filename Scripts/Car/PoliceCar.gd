@@ -36,11 +36,16 @@ var _car_room : float = 4.0 # How far to the side of other cars it drives. It gr
 var _road_distance : float = 0.0 # How far it is from the middle of the road
 
 @onready var SIREN = $Siren
+@onready var MAP_MARKER = $MapMarker
 
 # ---- Where it drives ----
 
 func _ready():
 	super() # Runs the same function in Vehicle.gd
+	MAP_MARKER.view_distance = light_range
+	switches["Siren light"] = true
+	switches["Siren sound"] = false
+	SIREN.finished.connect(siren_finished)
 	if map != null:
 		add_to_group("Police")
 		add_policemen()
@@ -86,12 +91,18 @@ func add_policemen():
 func set_police_inside(inside : bool):
 	driver = POLICE if inside else 0
 	passenger = POLICE if inside else 0
+	switches["Engine"] = inside
 	if inside:
 		target = null
+		PARTS.battery_is_dead = false # They may have stopped a thief with the tazer
+		switches["Lights"] = true
+		switches["Siren light"] = true
 		control_from(1) # The last player who drove it may still have control
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	siren_sound()
+	MAP_MARKER.visible = driver == POLICE # It is only an enemy when the policemen are in it
 	if target != null and not target.engine_works():
 		brake_target(delta)
 	if not multiplayer.is_server() or map == null:
@@ -135,12 +146,23 @@ func has_other_police(car : RigidBody3D) -> bool:
 			return true
 	return false
 
-# Runs for everyone. The siren sound is 15 seconds long, and then it stops by itself
+# Runs for everyone
 @rpc("any_peer", "call_local")
 func trigger_emp(car_path : NodePath):
 	target = get_node(car_path)
 	target.PARTS.kill_battery()
-	SIREN.play()
+	switches["Siren sound"] = true
+
+func siren_sound():
+	if is_on("Siren sound") and not SIREN.playing:
+		SIREN.play()
+	elif not is_on("Siren sound") and SIREN.playing:
+		SIREN.stop()
+
+# The sound is 15 seconds long. It starts again if a player drives, and else the siren turns off by itself
+func siren_finished():
+	if driver <= 0:
+		switches["Siren sound"] = false
 
 # Only the computer that moves the dead car can slow it down
 func brake_target(delta : float):

@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://Scripts/Monsters/Policeman.gd" id="policeman"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Police.glb" id="police"]
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/Police_Opened.tscn" id="police_opened"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/Tazer.tscn" id="tazer"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
 
 [sub_resource type="CapsuleShape3D" id="Shape"]
 radius = 0.2
@@ -25,6 +27,12 @@ shape = SubResource("Shape")
 
 [node name="Police" parent="." instance=ExtResource("police")]
 
+[node name="Hand" type="BoneAttachment3D" parent="Police/Armature/Skeleton3D"]
+bone_name = "Hand_R"
+
+[node name="Tazer" parent="Police/Armature/Skeleton3D/Hand" instance=ExtResource("tazer")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.03, 0.08, 0.03)
+
 [node name="Police_Opened" parent="." instance=ExtResource("police_opened")]
 visible = false
 
@@ -36,7 +44,12 @@ text = "1: Driving around"
 font_size = 40
 outline_size = 12
 
+[node name="MapMarker" parent="." instance=ExtResource("map_marker")]
+is_enemy = true
+
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_interval = 0.05
 public_visibility = false
 replication_config = SubResource("Replication")
+
+[editable path="Police"]

@@ -5,6 +5,19 @@ extends RigidBody3D
 # The numbers here are the ones the car uses. The Vespa has its own numbers in Vespa.tscn
 
 const RADIANS_TO_RPM = 60.0 / TAU
+const WIPER_ANGLE = 150.0 # How many degrees the wiper turns
+const WIPER_TIME = 1.2 # Seconds it takes to go up and down again
+
+# The switches in the book (Book.gd), and the parts they need. A switch is dead when one of its parts is gone
+const SWITCH_PARTS = {
+	"Engine": ["Engine", "Battery"],
+	"Lights": ["Headlight", "Battery"], # One headlight is enough
+	"Wiper": ["Wiper", "Battery"],
+	"Horn": ["Horn", "Battery"],
+	"Handbrake": [],
+	"Siren light": ["Lightbar", "Battery"],
+	"Siren sound": ["Lightbar", "Battery"],
+}
 
 @export_group("Engine")
 @export var max_torque : float = 700.0
@@ -54,7 +67,12 @@ const RADIANS_TO_RPM = 60.0 / TAU
 var driver : int = 0
 var passenger : int = 0
 
-var handbrake_locked : bool = true # E on the lever. It stays on or off when you leave the car
+# True is on. They are in the same order in the book. The police car adds two more
+var switches = {"Engine": false, "Lights": true, "Wiper": false, "Horn": false, "Handbrake": true}
+
+var handbrake_locked : bool: # E on the lever, or the switch in the book. It stays on or off when you leave the car
+	get: return switches["Handbrake"]
+	set(on): switches["Handbrake"] = on
 var handbrake_held : bool = false # Space while driving. It lets go when you do
 var handbrake_on : bool = true # True when the handbrake is locked or held
 
@@ -70,6 +88,7 @@ var wheel_turn : float = 0.0 # How far the steering wheel is turned. 1 is all th
 var rpm : float = 0.0
 var gear : int = 1 # -1 is reverse
 var _shift_timer : float = 0.0
+var _wiper_timer : float = 0.0 # Above 0 while the wiper moves
 var _still_time : float = 0.0 # Seconds the car has been standing still with the handbrake on
 
 # How the car moves on the computer that controls it. The Synchronizer node sends these to everyone,
@@ -83,6 +102,8 @@ var network_spin : Vector3
 @onready var BACK_WHEELS = find_children("Back*", "RayCast3D")
 @onready var WHEELS = FRONT_WHEELS + BACK_WHEELS
 @onready var ENGINE_SOUND = $EngineSound
+@onready var HORN_SOUND = $HornSound
+@onready var WIPER = find_child("Wiper")
 @onready var SYNCHRONIZER = $Synchronizer
 @onready var PARTS = $Parts
 
@@ -106,6 +127,8 @@ func _physics_process(delta: float) -> void:
 
 	handbrake_on = handbrake_locked or handbrake_held
 	engine_sound()
+	HORN_SOUND.stream_paused = not is_on("Horn")
+	move_wiper(delta)
 
 func control_car(delta : float):
 	speed = linear_velocity.dot(-global_basis.z)
@@ -125,7 +148,9 @@ func control_car(delta : float):
 # When nobody drives, the car stays with the last driver, so it can roll on
 func set_driver(id : int):
 	driver = id
+	switches["Engine"] = id != 0 # The engine starts and stops by itself
 	if id != 0:
+		switches["Lights"] = true
 		control_from(id)
 
 # One computer moves the car, and that is the driver's, so the car reacts at once. On the others it just follows.
@@ -167,6 +192,27 @@ func follow_network(delta : float):
 func lock_handbrake(on : bool):
 	handbrake_locked = on
 
+# ---- Switches ----
+
+# Everyone in the car can use the switches in the book
+@rpc("any_peer", "call_local")
+func turn_switch(switch_name : String, on : bool):
+	switches[switch_name] = on
+
+func is_on(switch_name : String) -> bool:
+	return switches[switch_name] and switch_works(switch_name)
+
+func switch_works(switch_name : String) -> bool:
+	return SWITCH_PARTS[switch_name].all(PARTS.has_part)
+
+# When you turn it off, it finishes the last wipe first
+func move_wiper(delta : float):
+	if is_on("Wiper") or _wiper_timer > 0:
+		_wiper_timer += delta
+	if _wiper_timer > WIPER_TIME:
+		_wiper_timer = 0.0
+	WIPER.get_child(0).rotation_degrees.z = -WIPER_ANGLE * sin(PI * _wiper_timer / WIPER_TIME)
+
 # ---- Missing parts ----
 
 func engine_works() -> bool:
@@ -183,7 +229,7 @@ func has_enough_wheels() -> bool:
 func has_power() -> bool:
 	if not PARTS.has_part("Radiator") and abs(speed) > overheat_speed:
 		return false
-	return engine_works() and has_enough_wheels()
+	return is_on("Engine") and has_enough_wheels()
 
 # A parked car sleeps, so it has to wake up when it gets a new wheel
 func wake_up():
@@ -322,7 +368,7 @@ func stop_spin():
 		apply_torque(-global_basis.y * angular_velocity.y * slide * anti_spin)
 
 func engine_sound():
-	ENGINE_SOUND.stream_paused = driver == 0 or not engine_works() # The engine is off when nobody drives
+	ENGINE_SOUND.stream_paused = not is_on("Engine")
 	ENGINE_SOUND.pitch_scale = max(rpm, idle_rpm) / 8000.0
 	ENGINE_SOUND.volume_db = linear_to_db(volume + throttle * volume)
 

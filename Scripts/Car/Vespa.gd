@@ -21,8 +21,9 @@ var _lean : float = 0.0 # How much it leans into the turn. Positive is to the le
 @onready var PASSENGER_SEAT = $Seats/Passenger/StaticBody3D
 
 func _physics_process(delta: float) -> void:
-	# It has no lever. When nobody sits on it, it stops and stays where it is
-	handbrake_locked = driver == 0 and network_velocity.length() < 4.0
+	# It has no lever, only the switch in the book. When nobody sits on it, it stops and stays where it is
+	if driver == 0:
+		handbrake_locked = network_velocity.length() < 4.0
 	if open_doors.size() > 0: # Someone is getting on, so they pick it up first
 		has_fallen = false
 		_still_time = 0.0
@@ -49,6 +50,8 @@ func set_driver(id : int):
 	if id == 0 and not has_fallen:
 		id = passenger
 		passenger = 0
+	if driver == 0:
+		handbrake_locked = false # So you can drive right away
 	super(id)
 
 # The fork turns together with the front wheel, and the steering wheel sits on the fork

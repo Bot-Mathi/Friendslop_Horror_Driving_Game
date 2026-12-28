@@ -624,7 +624,7 @@ func place_parked_cars():
 		add_child(new_car)
 		park(new_car, _parked_cars[i][0], _parked_cars[i][1])
 		new_car.find_child("*_Model").color = Color.from_hsv(randf(), randf_range(0.2, 0.9), randf_range(0.1, 0.6))
-		new_car.get_node("Lights").turned_on = false # They turn on when someone drives
+		new_car.switches["Lights"] = false # They turn on when someone drives
 		for model in new_car.find_children("*", "MeshInstance3D", true, false):
 			model.visibility_range_end = tree_view_distance # Not drawn far away, like the trees
 

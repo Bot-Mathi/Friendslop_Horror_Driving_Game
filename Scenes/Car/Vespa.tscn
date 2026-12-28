@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="AudioStream" path="res://Sounds/Horn.wav" id="horn_sound"]
 [ext_resource type="Script" path="res://Scripts/Car/Vespa.gd" id="vespa_script"]
 [ext_resource type="Script" uid="uid://c535jvdt6hxct" path="res://Scripts/Car/wheel.gd" id="wheel_script"]
 [ext_resource type="AudioStream" uid="uid://dcq10hcl3mrff" path="res://Sounds/Engine.wav" id="engine_sound"]
@@ -211,6 +212,11 @@ shape = SubResource("BushDetector")
 stream = ExtResource("engine_sound")
 autoplay = true
 
+[node name="HornSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("horn_sound")
+unit_size = 15.0
+autoplay = true
+
 [node name="Smoke" parent="." instance=ExtResource("smoke")]
 
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
@@ -224,6 +230,7 @@ throw_out_speed = 8.3
 
 [node name="Parts" type="Node" parent="."]
 script = ExtResource("parts")
+body_price = 90
 
 [node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.55, 0.55)

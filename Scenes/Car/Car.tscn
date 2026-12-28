@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://cw735aynu8yq6"]
 
+[ext_resource type="AudioStream" path="res://Sounds/Horn.wav" id="horn_sound"]
 [ext_resource type="Script" uid="uid://bihyjegl3g27r" path="res://Scripts/Car/car.gd" id="1_02hxf"]
 [ext_resource type="Script" uid="uid://c535jvdt6hxct" path="res://Scripts/Car/wheel.gd" id="7_4iter"]
 [ext_resource type="AudioStream" uid="uid://dcq10hcl3mrff" path="res://Sounds/Engine.wav" id="10_2q5ox"]
@@ -241,6 +242,11 @@ shape = SubResource("BoxShape3D_fbuiu")
 
 [node name="EngineSound" type="AudioStreamPlayer3D" parent="." unique_id=1247002410]
 stream = ExtResource("10_2q5ox")
+autoplay = true
+
+[node name="HornSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("horn_sound")
+unit_size = 15.0
 autoplay = true
 
 [node name="Smoke" parent="." unique_id=501628655 instance=ExtResource("11_ynajl")]

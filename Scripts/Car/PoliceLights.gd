@@ -5,10 +5,11 @@ extends Node3D
 const OUTSIDE = ["Body", "Police_Hood"] # The models the lights on the roof can shine on
 
 @export var car_model : Node3D
-@export var lights_on : bool = true
 @export var blink_time : float = 0.35 # Seconds each color is on
 
 var _time : float = 0.0
+
+@onready var CAR = car_model.get_parent()
 
 # The glowing glass. The light that shines on the forest is inside it, so it is hidden together with the glass
 @onready var RED_LIGHT = $Red_Light
@@ -23,6 +24,7 @@ func _ready():
 
 func _process(delta: float) -> void:
 	_time += delta
+	var lights_on = CAR.is_on("Siren light")
 	var is_red = fmod(_time, blink_time * 2) < blink_time
 	RED_LIGHT.visible = lights_on and is_red
 	BLUE_LIGHT.visible = lights_on and not is_red

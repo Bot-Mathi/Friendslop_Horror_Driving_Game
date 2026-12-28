@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="AudioStream" path="res://Sounds/Horn.wav" id="horn_sound"]
 [ext_resource type="Script" path="res://Scripts/Car/PoliceCar.gd" id="1_02hxf"]
 [ext_resource type="Script" uid="uid://c535jvdt6hxct" path="res://Scripts/Car/wheel.gd" id="7_4iter"]
 [ext_resource type="AudioStream" uid="uid://dcq10hcl3mrff" path="res://Sounds/Engine.wav" id="10_2q5ox"]
@@ -32,6 +33,7 @@
 [ext_resource type="Script" path="res://Scripts/Car/PoliceLights.gd" id="43_police_lights"]
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/Policeman.tscn" id="44_policeman"]
 [ext_resource type="AudioStream" path="res://Sounds/PoliceSiren.wav" id="45_siren"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -274,6 +276,11 @@ shape = SubResource("BoxShape3D_fbuiu")
 stream = ExtResource("10_2q5ox")
 autoplay = true
 
+[node name="HornSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("horn_sound")
+unit_size = 15.0
+autoplay = true
+
 [node name="Siren" type="AudioStreamPlayer3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, -0.6)
 stream = ExtResource("45_siren")
@@ -293,6 +300,7 @@ script = ExtResource("12_damage")
 
 [node name="Parts" type="Node" parent="."]
 script = ExtResource("parts")
+body_price = 700
 
 [node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.87, -1.36)
@@ -337,6 +345,10 @@ transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.75, 
 light_color = Color(1, 0.05, 0.02, 1)
 spot_range = 8.0
 spot_angle = 75.0
+
+[node name="MapMarker" parent="." instance=ExtResource("map_marker")]
+is_enemy = true
+view_angle = 360.0
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

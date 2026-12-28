@@ -1,0 +1,8 @@
+[gd_resource type="Theme" load_steps=2 format=3]
+
+[ext_resource type="FontFile" path="res://Fonts/BarlowCondensed-Bold.woff2" id="bold"]
+
+[resource]
+default_font = ExtResource("bold")
+default_font_size = 27
+Label/colors/font_color = Color(0.16, 0.13, 0.1, 1)

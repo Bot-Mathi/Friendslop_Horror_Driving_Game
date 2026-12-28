@@ -6,13 +6,15 @@ extends Control
 
 const CAMERA_HEIGHT = 200.0
 const DOT_RADIUS = 5.0
+const EDGE = Vector2(14, 14) # How far from the edge of the map your friends stay
 const BIG_MAP_SPACE = 20.0 # Pixels above and below the big map
 const OUTSIDE_COLOR = Color(0.1, 0.1, 0.1) # Outside the forest
 const CONE_POINTS = 12 # How many points the round end of a view cone has
 
 @export var meters_shown : float = 140.0 # How much of the world fits on the map. Higher is more zoomed out
-@export var show_debug : bool = true # Shows everything with a MapMarker. Turn it off when the game is done
+@export var show_enemies : bool = true # Shows the enemies and what they can see. Turn it off when the game is done
 @export var player_color : Color = Color(0.26, 0.52, 0.96)
+@export var friend_color : Color = Color(0.75, 0.35, 0.95)
 @export var car_color : Color = Color(1.0, 0.6, 0.1)
 
 var _is_big : bool = false # The big map shows the entire forest
@@ -63,21 +65,19 @@ func _process(_delta: float) -> void:
 func _draw():
 	draw_picture()
 
-	if show_debug:
-		for marker in get_tree().get_nodes_in_group("MapMarker"):
-			draw_marker(marker)
-
 	for car in get_tree().get_nodes_in_group("Car"):
-		# The car you sit in is already shown as the arrow
-		if not PLAYER.driving or car != PLAYER.car:
+		# A car with a player in it is already shown as an arrow. The policemen have the id -1
+		if car.driver <= 0 and car.passenger <= 0:
 			draw_car(car)
 
-	var player_pos = get_map_position(PLAYER.global_position)
-	if PLAYER.driving:
-		draw_arrow(player_pos, get_map_direction(PLAYER.car))
-	else:
-		draw_circle(player_pos, DOT_RADIUS + 2, Color.WHITE)
-		draw_circle(player_pos, DOT_RADIUS, player_color)
+	for marker in get_tree().get_nodes_in_group("MapMarker"):
+		if marker.visible and (show_enemies or not marker.is_enemy):
+			draw_marker(marker)
+
+	for friend in PLAYER.get_parent().get_children():
+		if friend is CharacterBody3D and friend != PLAYER: # The waiting screen is also in there
+			draw_player(friend, friend_color)
+	draw_player(PLAYER, player_color)
 
 	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK, false, 4.0)
 
@@ -87,7 +87,17 @@ func draw_picture():
 	var picture_size = Vector2(MAP.map_width, MAP.map_length) * get_pixels_per_meter()
 	draw_texture_rect(PICTURE.get_texture(), Rect2(corner, picture_size), false)
 
-func draw_arrow(pos : Vector2, direction : Vector2):
+# A dot when they walk, and an arrow when they sit in a car
+func draw_player(player : CharacterBody3D, color : Color):
+	# Friends who are far away stay at the edge of the map, so you can see which way they are
+	var pos = get_map_position(player.global_position).clamp(EDGE, size - EDGE)
+	if player.driving:
+		draw_arrow(pos, get_map_direction(player.car), color)
+	else:
+		draw_circle(pos, DOT_RADIUS + 2, Color.WHITE)
+		draw_circle(pos, DOT_RADIUS, color)
+
+func draw_arrow(pos : Vector2, direction : Vector2, color : Color):
 	var side = direction.orthogonal()
 	var arrow = [
 		pos + direction * 12,
@@ -95,7 +105,7 @@ func draw_arrow(pos : Vector2, direction : Vector2):
 		pos - direction * 4,
 		pos - direction * 9 - side * 9,
 	]
-	draw_colored_polygon(arrow, player_color)
+	draw_colored_polygon(arrow, color)
 	arrow.append(arrow[0]) # Go back to the start, so the outline is closed
 	draw_polyline(arrow, Color.WHITE, 2.0)
 
@@ -112,8 +122,11 @@ func draw_marker(marker : Node3D):
 	var pos = get_map_position(marker.global_position)
 
 	# The cone shows where it is looking, and how far it can see
-	if marker.view_distance > 0:
-		var direction = get_map_direction(marker) * marker.view_distance * get_pixels_per_meter()
+	var view_size = marker.view_distance * get_pixels_per_meter()
+	if marker.view_angle >= 360:
+		draw_circle(pos, view_size, Color(marker.color, 0.3))
+	elif view_size > 0:
+		var direction = get_map_direction(marker) * view_size
 		var half_angle = deg_to_rad(marker.view_angle) / 2
 		var cone = [pos]
 		for i in CONE_POINTS:

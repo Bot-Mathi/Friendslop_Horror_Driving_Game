@@ -2,7 +2,7 @@ extends Node
 
 # Picks the animation that fits what the player is doing.
 # On foot you only see your hands, and the body is just a shadow on the ground.
-# In the car, or when you are thrown out of it or caught by a policeman, you see your real body, but not your own head.
+# In the car, or when you are thrown out of it or a policeman gets you, you see your real body, but not your own head.
 # You always see the whole body of your friends
 
 const WALK_LENGTH = 4.2 # Walk and Run move you this many meters each time they play. It fits the head bob
@@ -11,6 +11,7 @@ const REACH_TIME = 0.6 # Seconds the hand needs from the wheel to the handbrake 
 const MAX_HEAD_PITCH = 50.0 # How many degrees your friends' heads turn up and down
 const MAX_HEAD_YAW = 75.0 # The same, but to the sides
 const VESPA_ANIMATIONS = preload("res://Scenes/Player/VespaAnimations.tres")
+const HOLD_BOOK = preload("res://Scenes/Player/HoldBook.tres") # A pose with both hands on the book
 
 var _reach : float = 0.0 # 0 is the right hand on the wheel, 1 is on the handbrake
 var _head_turn : Vector3 # Which way the head is turned. x is up and down, and y is to the sides
@@ -29,6 +30,7 @@ func _ready():
 		HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	BODY_ANIMATION.add_animation_library("Vespa", VESPA_ANIMATIONS)
 	BODY_ANIMATION.mixer_applied.connect(move_to_handbrake) # Runs each time the animation has moved the body
+	BODY_ANIMATION.mixer_applied.connect(hold_book)
 	BODY_ANIMATION.mixer_applied.connect(carry_part.bind(SKELETON))
 	HANDS_ANIMATION.mixer_applied.connect(carry_part.bind($"../Neck/Camera3D/Hands/Skeleton/Skeleton3D"))
 	if not is_multiplayer_authority():
@@ -38,7 +40,7 @@ func _process(delta: float) -> void:
 	_reach = move_toward(_reach, get_reach(), delta / REACH_TIME)
 	_head_turn = _head_turn.lerp(get_head_turn(), PLAYER.NETWORK_SMOOTHING * delta)
 
-	var on_foot = not PLAYER.driving and not PLAYER.is_down and PLAYER.caught_by == null
+	var on_foot = not PLAYER.driving and not PLAYER.is_down and PLAYER.caught_by == null and not PLAYER.is_tazed
 	var only_hands = on_foot and is_multiplayer_authority()
 	HANDS.visible = only_hands
 	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only_hands else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -53,6 +55,8 @@ func _process(delta: float) -> void:
 		elif PLAYER.caught_by != null:
 			BODY.rotation = Vector3.ZERO
 			BODY_ANIMATION.play("policeman_caught", BLEND_TIME)
+		elif PLAYER.is_tazed: # The body stays where it is, even if you look around
+			BODY_ANIMATION.play("Tazed", BLEND_TIME)
 		else:
 			BODY.rotation = Vector3.ZERO
 			if PLAYER._held_door != null and not is_on_vespa():
@@ -126,7 +130,7 @@ func get_steering_time() -> float:
 
 # How far the right hand should be on the way from the wheel to the handbrake
 func get_reach() -> float:
-	if not PLAYER.driving or not PLAYER.is_driver or PLAYER._held_door != null or is_crashing():
+	if not PLAYER.driving or not PLAYER.is_driver or PLAYER._held_door != null or PLAYER.is_reading or is_crashing():
 		return 0.0
 	if is_on_vespa(): # It has no lever
 		return 0.0
@@ -157,6 +161,21 @@ func move_to_handbrake():
 			var pose = off_pose.slerp(on_pose, lever_on)
 			SKELETON.set_bone_pose_rotation(bone, SKELETON.get_bone_pose_rotation(bone).slerp(pose, _reach))
 
+# Moves the arms from the steering wheel to the book, and back again. The legs keep sitting
+func hold_book():
+	var raised = PLAYER.BOOK.raised # 0 is no book, 1 is right in front of you
+	if raised == 0:
+		return
+
+	for track in HOLD_BOOK.get_track_count():
+		var bone = SKELETON.find_bone(HOLD_BOOK.track_get_path(track).get_subname(0))
+		if HOLD_BOOK.track_get_type(track) == Animation.TYPE_POSITION_3D: # Only the hips move
+			var position = HOLD_BOOK.position_track_interpolate(track, 0)
+			SKELETON.set_bone_pose_position(bone, SKELETON.get_bone_pose_position(bone).lerp(position, raised))
+		else:
+			var pose = HOLD_BOOK.rotation_track_interpolate(track, 0)
+			SKELETON.set_bone_pose_rotation(bone, SKELETON.get_bone_pose_rotation(bone).slerp(pose, raised))
+
 # Moves both arms forward when you carry a part. The pose is from the Drive animation, where they hold the steering wheel
 func carry_part(skeleton : Skeleton3D):
 	if PLAYER.carried == null:
@@ -176,7 +195,9 @@ func get_head_turn() -> Vector3:
 		return Vector3.ZERO
 	var pitch = clamp(PLAYER._relative_pitch, deg_to_rad(-MAX_HEAD_PITCH), deg_to_rad(MAX_HEAD_PITCH))
 	var yaw = 0.0 # On foot the whole body turns, so the head only has to look up and down
-	if PLAYER.driving:
+	if PLAYER.is_tazed:
+		yaw = clamp(wrapf(PLAYER._relative_yaw - BODY.global_rotation.y, -PI, PI), deg_to_rad(-MAX_HEAD_YAW), deg_to_rad(MAX_HEAD_YAW))
+	elif PLAYER.driving:
 		yaw = clamp(PLAYER._relative_yaw, deg_to_rad(-MAX_HEAD_YAW), deg_to_rad(MAX_HEAD_YAW))
 	return Vector3(pitch, yaw, 0)
 

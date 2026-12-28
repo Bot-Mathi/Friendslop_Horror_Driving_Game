@@ -26,6 +26,7 @@ const PARTS = {
 	"Wiper": {"score": 2, "throw": 0.6, "time": 1.0},
 	"Number_Plate": {"score": 1, "throw": 0.6, "time": 1.0},
 }
+const PRICE_PER_SCORE = 5 # Don pays this many dollars for each score. Important parts cost more
 const LOOSE_PART = preload("res://Scenes/Car/Part.tscn")
 const OUTLINE = preload("res://Scenes/Car/Part_Outline.tres")
 
@@ -34,6 +35,7 @@ const OUTLINE = preload("res://Scenes/Car/Part_Outline.tres")
 @export var max_lost_parts : int = 6 # The most parts one crash can throw off
 @export var side_speed : float = 3.0 # How fast the parts fly away from the car
 @export var up_speed : float = 3.0
+@export var body_price : int = 215 # What Don pays for the car when all the parts are gone
 @export var reach : float = 1.5 # How many meters from its place you can look, and still put a part on
 
 var parts : Array[Node3D] = [] # Every part the vehicle is built with. The order is the same for everyone
@@ -64,6 +66,14 @@ func get_condition() -> float:
 			left += score
 	return left / all * 100
 
+# What Don pays for the car. A part that is gone costs you its price
+func get_price(with_every_part : bool) -> int:
+	var price = body_price
+	for part in parts:
+		if with_every_part or not part in missing:
+			price += PARTS[part.name].score * PRICE_PER_SCORE
+	return price
+
 # ---- Losing parts ----
 
 # The Damage node calls this, only on the computer that moves the car.
@@ -86,6 +96,13 @@ func get_throw_velocity(part : Node3D, car_velocity : Vector3) -> Vector3:
 	velocity += Vector3(direction.x, 0, direction.z) * side_speed
 	velocity += Vector3.UP * up_speed * randf_range(0.5, 1.5)
 	return velocity
+
+# Someone ejected the part in the book. Only the computer that moves the car can throw it off
+@rpc("any_peer", "call_local")
+func ask_to_eject(part_index : int):
+	var part = parts[part_index]
+	if is_multiplayer_authority() and not part in missing:
+		throw_off.rpc(part_index, get_throw_velocity(part, CAR.linear_velocity), randi())
 
 # The number gives the loose part the same name on every computer
 @rpc("call_local")
