@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Police_Opened.glb" id="model"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Police_Hat.glb" id="hat"]
+[ext_resource type="Script" path="res://Scripts/Monsters/PoliceOpened.gd" id="script"]
+
+[node name="Police_Opened" instance=ExtResource("model")]
+script = ExtResource("script")
+
+[node name="Head" type="BoneAttachment3D" parent="Armature/Skeleton3D"]
+bone_name = "Head"
+bone_idx = 7
+
+[node name="Hat" parent="Armature/Skeleton3D/Head" instance=ExtResource("hat")]
+transform = Transform3D(1.0677817, 0, 0, 0, 1.0675166, -0.023796296, 0, 0.023796327, 1.0675166, 0, 0.10389793, -0.010625999)

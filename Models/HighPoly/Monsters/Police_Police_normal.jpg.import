@@ -3,9 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y3ggxui7x70a"
-path.s3tc="res://.godot/imported/Police_Police_normal.jpg-c7cfbffb241fd3fcfc9e45defce63127.s3tc.ctex"
+path.etc2="res://.godot/imported/Police_Police_normal.jpg-c7cfbffb241fd3fcfc9e45defce63127.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://Models/HighPoly/Monsters/Police_Police_normal.jpg"
-dest_files=["res://.godot/imported/Police_Police_normal.jpg-c7cfbffb241fd3fcfc9e45defce63127.s3tc.ctex"]
+dest_files=["res://.godot/imported/Police_Police_normal.jpg-c7cfbffb241fd3fcfc9e45defce63127.etc2.ctex"]
 
 [params]
 

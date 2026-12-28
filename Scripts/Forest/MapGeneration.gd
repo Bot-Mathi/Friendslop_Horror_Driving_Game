@@ -53,6 +53,7 @@ const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters
 @export var ground_material : Material
 @export var car : Node3D
 @export var vespa : Node3D
+@export var police_car : Node3D
 
 # The ground is a grid of points. These have one number for each point
 var _points_x : int # How many points there are from left to right
@@ -66,6 +67,7 @@ var _road_points : Array[Vector2] # Points along the middle of all the roads, 1 
 var _road_places : Array[Vector2]
 var _connections = {} # For each place, all the places it has a road to
 var _roads = [] # The two places each road goes between
+var road_lines : Array[PackedVector2Array] # The points along each road. The police car drives along these
 var _road_middles : Array[int] # Where the middle of each road is in _road_points
 
 # The start and the buildings are next to the middle of a road. The side is 1 or -1, like in get_road_side
@@ -102,6 +104,7 @@ func _ready():
 	park(vespa, get_start_spot(1), _start_side)
 	place_buildings()
 	place_parked_cars()
+	place_police_car()
 
 # ---- Roads ----
 
@@ -175,6 +178,7 @@ func add_road(from : Vector2, to : Vector2):
 	curve.add_point(to, get_road_direction(to, from) * bend)
 
 	var points = curve.get_baked_points()
+	road_lines.append(points)
 	_road_middles.append(_road_points.size() + points.size() / 2)
 	for road_point in points:
 		_road_points.append(road_point)
@@ -193,6 +197,41 @@ func get_road_side(i : int, side : int, distance : float) -> Vector2:
 	i = clamp(i, 0, _road_points.size() - 2)
 	var direction = _road_points[i].direction_to(_road_points[i + 1])
 	return _road_points[i] + direction.orthogonal() * side * (road_width / 2 + distance)
+
+# The number of the point on a road that is closest to a position
+func get_closest_point(road : PackedVector2Array, pos : Vector2) -> int:
+	var closest = 0
+	for i in road.size():
+		if pos.distance_to(road[i]) < pos.distance_to(road[closest]):
+			closest = i
+	return closest
+
+func get_closest_road(roads : Array[PackedVector2Array], pos : Vector2) -> PackedVector2Array:
+	var closest_road = roads[0]
+	var closest_distance = INF
+	for road in roads:
+		var distance = pos.distance_to(road[get_closest_point(road, pos)])
+		if distance < closest_distance:
+			closest_distance = distance
+			closest_road = road
+	return closest_road
+
+# All the roads that start where this one ends. At a dead end it is the same road, but back again
+func get_next_roads(road : PackedVector2Array) -> Array[PackedVector2Array]:
+	var next_roads : Array[PackedVector2Array] = []
+	for other in road_lines:
+		if other[0] == road[-1] and other[-1] != road[0]:
+			next_roads.append(other)
+		elif other[-1] == road[-1] and other[0] != road[0]:
+			next_roads.append(get_reversed(other))
+	if next_roads.is_empty():
+		next_roads.append(get_reversed(road))
+	return next_roads
+
+func get_reversed(road : PackedVector2Array) -> PackedVector2Array:
+	var reversed_road = road.duplicate()
+	reversed_road.reverse()
+	return reversed_road
 
 # The side of the road that is closest to the middle of the map, so there is no cliff
 func get_inner_side(i : int) -> int:
@@ -547,10 +586,11 @@ func get_start_spot(spot : int) -> int:
 	var first = _start_point + forward * int((parking_spots - 1) * PARKING_LENGTH / 2)
 	return first - forward * int(spot * PARKING_LENGTH)
 
-# Parks beside a road point. The road is always to the left of the car, so the driver's door is towards it
-func park(vehicle : Node3D, point : int, side : int):
-	var back = get_ground_point(get_road_side(point + side, side, 2.0))
-	var front = get_ground_point(get_road_side(point - side, side, 2.0))
+# Parks beside a road point. The road is always to the left of the car, so the driver's door is towards it.
+# The distance is how far it stands from the edge of the road. Less than 0 is out on the road
+func park(vehicle : Node3D, point : int, side : int, distance : float = 2.0):
+	var back = get_ground_point(get_road_side(point + side, side, distance))
+	var front = get_ground_point(get_road_side(point - side, side, distance))
 	vehicle.global_position = (back + front) / 2 + Vector3.UP * 0.5
 	vehicle.global_basis = Basis.looking_at(front - back)
 
@@ -582,3 +622,12 @@ func place_parked_cars():
 		new_car.get_node("Lights").turned_on = false # They turn on when someone drives
 		for model in new_car.find_children("*", "MeshInstance3D", true, false):
 			model.visibility_range_end = tree_view_distance # Not drawn far away, like the trees
+
+# The police car begins on the road that is furthest away from the players
+func place_police_car():
+	var start = _road_points[_start_point]
+	var furthest = _road_middles[0]
+	for middle in _road_middles:
+		if _road_points[middle].distance_to(start) > _road_points[furthest].distance_to(start):
+			furthest = middle
+	park(police_car, furthest, -1, -2.0)

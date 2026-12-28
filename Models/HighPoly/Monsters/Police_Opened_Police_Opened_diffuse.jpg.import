@@ -3,19 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4k48bd1gjse3"
-path.s3tc="res://.godot/imported/Police_Opened_Police_Opened_diffuse.jpg-96893d022174be66f19cd1bf905a7f4b.s3tc.ctex"
+path.etc2="res://.godot/imported/Police_Opened_Police_Opened_diffuse.jpg-96893d022174be66f19cd1bf905a7f4b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "d925426a0877de65dac4177d26bb4fe0"
+"md5": "ba74b42973b85a25079d0de9bfd3b5f7"
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Monsters/Police_Opened_Police_Opened_diffuse.jpg"
-dest_files=["res://.godot/imported/Police_Opened_Police_Opened_diffuse.jpg-96893d022174be66f19cd1bf905a7f4b.s3tc.ctex"]
+dest_files=["res://.godot/imported/Police_Opened_Police_Opened_diffuse.jpg-96893d022174be66f19cd1bf905a7f4b.etc2.ctex"]
 
 [params]
 

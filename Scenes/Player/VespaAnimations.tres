@@ -1,4 +1,4 @@
-[gd_resource type="AnimationLibrary" format=3]
+[gd_resource type="AnimationLibrary" format=3 uid="uid://bf7ovgaufai3u"]
 
 [sub_resource type="Animation" id="Animation_e450p"]
 resource_name = "CrashDriver"

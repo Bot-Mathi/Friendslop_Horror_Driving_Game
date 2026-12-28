@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Police_Hat.glb" id="model"]
+
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(0.24, 0.12, 0.3)
+
+[node name="Police_Hat" type="RigidBody3D" groups=["Hat"]]
+collision_layer = 2
+mass = 0.3
+continuous_cd = true
+angular_damp = 1.0
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -0.02)
+shape = SubResource("Shape")
