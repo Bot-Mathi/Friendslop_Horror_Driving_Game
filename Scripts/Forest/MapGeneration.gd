@@ -5,6 +5,8 @@ const SQUARE_CELLS = 20 # The ground and the rubble are split into squares this 
 const PARKING_LENGTH = 7.0 # Meters each parked car has for itself
 const BUILDING_ROOM = 13.0 # How far there is empty, flat ground to all sides of the middle of a building
 const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters to get back to the normal height
+# Where the vehicles stand when someone respawns in Don's garage. The last three are right outside it
+const GARAGE_SPOTS = [Vector3(-2.9, 0, 0), Vector3(0.8, 0, 0), Vector3(4.5, 0, 0), Vector3(-2.9, 0, -8), Vector3(0.8, 0, -8), Vector3(4.5, 0, -8)]
 
 @export var map_seed : int = 0 # 0 uses the random number from the host. The same number always gives the same map
 @export_range(400, 1000) var map_width : float = 500.0
@@ -77,6 +79,7 @@ var _start_side : int
 var _building_points : Array[int] # The first one is Don's garage, and the rest are gas stations
 var _building_positions : Array[Vector2]
 var _parked_cars = [] # The road point and the side of the road for each parked car
+var _garage_vehicles : int = 0 # How many vehicles there have been in Don's garage
 
 func _ready():
 	if map_seed == 0:
@@ -619,14 +622,45 @@ func place_buildings():
 # Everyone has the same seed, so all players get the same vehicles with the same colors
 func place_parked_cars():
 	for i in _parked_cars.size():
-		var new_car = parked_vehicles[i % parked_vehicles.size()].instantiate()
-		new_car.name = "ParkedCar" + str(i) # It has to have the same name for all players, so they can share it
-		add_child(new_car)
+		var new_car = add_vehicle(i % parked_vehicles.size(), "ParkedCar" + str(i), get_random_color())
 		park(new_car, _parked_cars[i][0], _parked_cars[i][1])
-		new_car.find_child("*_Model").color = Color.from_hsv(randf(), randf_range(0.2, 0.9), randf_range(0.1, 0.6))
-		new_car.switches["Lights"] = false # They turn on when someone drives
-		for model in new_car.find_children("*", "MeshInstance3D", true, false):
-			model.visibility_range_end = tree_view_distance # Not drawn far away, like the trees
+
+# An empty car or Vespa. It has to have the same name for all players, so they can share it
+func add_vehicle(type : int, new_name : String, color : Color) -> Node3D:
+	var new_car = parked_vehicles[type].instantiate()
+	new_car.name = new_name
+	add_child(new_car)
+	new_car.find_child("*_Model").color = color
+	new_car.switches["Lights"] = false # They turn on when someone drives
+	for model in new_car.find_children("*", "MeshInstance3D", true, false):
+		model.visibility_range_end = tree_view_distance # Not drawn far away, like the trees
+	return new_car
+
+func get_random_color() -> Color:
+	return Color.from_hsv(randf(), randf_range(0.2, 0.9), randf_range(0.1, 0.6))
+
+# The first spot in Don's garage without a vehicle. It is -1 if all of them are taken
+func get_free_garage_spot() -> int:
+	var cars = get_tree().get_nodes_in_group("Car")
+	for i in GARAGE_SPOTS.size():
+		var pos = garage.to_global(GARAGE_SPOTS[i])
+		if not cars.any(func(other): return other.global_position.distance_to(pos) < 3.0):
+			return i
+	return -1
+
+# This runs for everyone when someone respawns
+func add_garage_vehicle(spot : int, type : int, color : Color):
+	_garage_vehicles += 1
+	var new_car = add_vehicle(type % parked_vehicles.size(), "GarageVehicle" + str(_garage_vehicles), color)
+	new_car.global_position = garage.to_global(GARAGE_SPOTS[spot] + Vector3.UP * 0.5)
+	new_car.global_basis = garage.global_basis
+	new_car.start() # The other vehicles did this when everyone was done loading
+
+# Next to the driver's door, and turned so you see both the vehicle and the way out.
+# If the garage is full, the spot is -1, and that is the last one in the list
+func get_respawn_place(spot : int) -> Transform3D:
+	var turn = Basis(Vector3.UP, deg_to_rad(-45))
+	return garage.global_transform * Transform3D(turn, GARAGE_SPOTS[spot] + Vector3(-1.6, 0.5, 0))
 
 # The police cars begin as far away as possible from the players and from each other
 func place_police_cars():

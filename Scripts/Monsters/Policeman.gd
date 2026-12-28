@@ -252,7 +252,7 @@ func act(delta : float):
 			else:
 				turn_to(_victim.global_position, delta)
 				if _time > PULL_TIME:
-					if is_in_reach(_victim, 0.3) and _victim.caught_by == null:
+					if is_in_reach(_victim, 0.3) and _victim.caught_by == null and not _victim.is_dead:
 						if _victim.driving:
 							choose_car(_victim.car)
 							_car.lock_handbrake.rpc(true) # Otherwise it could roll away down a hill
@@ -264,7 +264,7 @@ func act(delta : float):
 			if _time > OPEN_TIME:
 				change_state.rpc(KILL)
 		KILL:
-			if _victim == null or (_victim.health == 0 and _time > KILL_TIME):
+			if _victim == null or (_victim.is_dead and _time > KILL_TIME):
 				change_state.rpc(CLOSE)
 		CLOSE:
 			if _time > OPEN_TIME:
@@ -278,7 +278,7 @@ func act(delta : float):
 				else:
 					go_home()
 		RUN:
-			if _victim == null or _victim.caught_by != null or global_position.distance_to(_victim.global_position) > lose_distance:
+			if _victim == null or _victim.is_dead or _victim.caught_by != null or global_position.distance_to(_victim.global_position) > lose_distance:
 				go_home()
 			elif is_in_reach(_victim) and not drives_fast(_victim):
 				change_state.rpc(GRAB)
@@ -300,7 +300,7 @@ func act(delta : float):
 					taze_player.rpc(_victim.get_path())
 				change_state.rpc(COLLECT if is_hit else RUN)
 		COLLECT:
-			if _victim == null or _victim.caught_by != null:
+			if _victim == null or _victim.is_dead or _victim.caught_by != null:
 				go_home()
 			elif is_in_reach(_victim):
 				change_state.rpc(GRAB)

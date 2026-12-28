@@ -49,6 +49,8 @@ const NETWORK_SMOOTHING = 15.0 # How fast your friends glide to their new positi
 
 
 var health : float = MAX_HEALTH
+var is_dead : bool: # You lie on the ground until you press respawn
+	get: return health == 0
 var _stamina : float = MAX_STAMINA
 var _is_sprinting : bool = false
 var _is_breathless : bool = false # You ran out of stamina, and have to catch your breath
@@ -111,6 +113,8 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var STUN_BLUR = $UserInterface/StunBlur
 @onready var STAMINA_METER = $UserInterface/StaminaMeter
 @onready var HEALTH_TEXT = $UserInterface/HealthText
+@onready var DEATH_SCREEN = $UserInterface/DeathScreen
+@onready var MAP = $"../../Map"
 
 func _ready():
 	network_position = global_position
@@ -137,8 +141,7 @@ func _process(delta: float) -> void:
 		hang(delta)
 	else:
 		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
-		if is_down:
-			lean_body()
+		lean_body() # Also when they stand, so they never get stuck lying down after they respawn
 
 	if _held_door != null and _door_timer > DOOR_TIME * DOOR_OPENS:
 		var open_doors = _held_door.owner.open_doors
@@ -447,6 +450,47 @@ func get_cables_text(vehicle : RigidBody3D) -> String:
 func take_damage(damage : float):
 	health = max(health - damage, 0.0)
 
+# ---- Death ----
+
+# Everything that can kill you on foot also knocks you over, so only the people in a car have to fall out of it here
+@rpc("call_local")
+func die():
+	let_go_of_door()
+	drop_part()
+	if driving:
+		fly_out_of_car(car.linear_velocity)
+	if is_multiplayer_authority():
+		DEATH_SCREEN.show()
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func _on_respawn_button_pressed():
+	ask_to_respawn.rpc_id(1)
+
+# Only the host answers this, so everyone gets the same vehicle, and two people can't get the same spot in the garage
+@rpc("any_peer", "call_local")
+func ask_to_respawn():
+	if is_dead: # Otherwise you pressed the button twice
+		respawn.rpc(MAP.get_free_garage_spot(), randi(), MAP.get_random_color())
+
+# You wake up in Don's garage, next to a random vehicle. This is only for testing, and will be changed later
+@rpc("any_peer", "call_local")
+func respawn(spot : int, vehicle_type : int, color : Color):
+	if spot != -1: # -1 means that the garage is full, so there already are vehicles to take
+		MAP.add_garage_vehicle(spot, vehicle_type, color)
+
+	health = MAX_HEALTH
+	stand_up()
+	_lying = 0.0
+	velocity = Vector3.ZERO
+	global_transform = MAP.get_respawn_place(spot)
+	network_position = global_position
+	_relative_yaw = rotation.y
+	_relative_pitch = 0
+	CAMERA_POSITION.global_rotation = Vector3(0, _relative_yaw, 0)
+	if is_multiplayer_authority():
+		DEATH_SCREEN.hide()
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
 # The car calls this every time it crashes. The speed is in meters per second. Multiply by 3.6 to get km/h
 func crash(crash_speed : float):
 	take_damage(crash_speed * 3.6 * CRASH_DAMAGE)
@@ -513,19 +557,22 @@ func lie_down(delta : float):
 		bounce(old_velocity)
 
 	# Lie still for a while, and then slowly stand up
-	if velocity.length() < 0.5:
+	if velocity.length() < 0.5 and not is_dead:
 		_lie_timer -= delta
 	if _lie_timer <= 0:
 		_lying = move_toward(_lying, 0.0, delta / STAND_UP_TIME)
 	if _lying == 0:
-		is_down = false
-		if _hit_by != null:
-			remove_collision_exception_with(_hit_by)
-			_hit_by = null
+		stand_up()
 
 	lean_body()
 	# The body is stunned, but you can still look around
 	CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0)
+
+func stand_up():
+	is_down = false
+	if _hit_by != null:
+		remove_collision_exception_with(_hit_by)
+		_hit_by = null
 
 func lean_body():
 	rotation = Vector3(deg_to_rad(-90) * _lying, _fly_yaw, 0)
@@ -561,6 +608,7 @@ func get_caught(policeman : CharacterBody3D):
 
 # He lets go when you are dead, and you fall over backwards
 func get_released():
+	health = 0.0 # The host can be a tiny bit ahead of you
 	caught_by = null
 	global_position += Vector3.UP * 0.3
 	fall_down(global_basis.z * 2)
@@ -619,6 +667,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			
 
 func _physics_process(delta: float) -> void:
+	if is_dead and caught_by == null and not DEATH_SCREEN.visible: # The policeman lets go of you first
+		die.rpc()
 	hold_door(delta)
 	put_on_part(delta)
 	update_interact_text()

@@ -9,3 +9,13 @@ extends StaticBody3D
 
 func get_player_start(number : int) -> Vector3:
 	return Vector3(number * 1.5, 1, 0)
+
+# There is no garage here, so you respawn at the start without a new vehicle
+func get_free_garage_spot() -> int:
+	return -1
+
+func get_random_color() -> Color:
+	return Color.WHITE
+
+func get_respawn_place(_spot : int) -> Transform3D:
+	return Transform3D(Basis(), get_player_start(0))
