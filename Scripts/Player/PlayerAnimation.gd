@@ -29,6 +29,8 @@ func _ready():
 		HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	BODY_ANIMATION.add_animation_library("Vespa", VESPA_ANIMATIONS)
 	BODY_ANIMATION.mixer_applied.connect(move_to_handbrake) # Runs each time the animation has moved the body
+	BODY_ANIMATION.mixer_applied.connect(carry_part.bind(SKELETON))
+	HANDS_ANIMATION.mixer_applied.connect(carry_part.bind($"../Neck/Camera3D/Hands/Skeleton/Skeleton3D"))
 	if not is_multiplayer_authority():
 		BODY_ANIMATION.mixer_applied.connect(turn_head) # You can't see your own head, so only your friends need this
 
@@ -151,6 +153,19 @@ func move_to_handbrake():
 			var off_pose = off.rotation_track_interpolate(track, get_steering_time())
 			var pose = off_pose.slerp(on_pose, lever_on)
 			SKELETON.set_bone_pose_rotation(bone, SKELETON.get_bone_pose_rotation(bone).slerp(pose, _reach))
+
+# Moves both arms forward when you carry a part. The pose is from the Drive animation, where they hold the steering wheel
+func carry_part(skeleton : Skeleton3D):
+	if PLAYER.carried == null:
+		return
+
+	var drive = BODY_ANIMATION.get_animation("Drive")
+	var first_arm = skeleton.find_bone("Shoulder_L")
+	var first_leg = skeleton.find_bone("Thigh_L") # All the bones in between are arms and fingers
+	for track in drive.get_track_count():
+		var bone = skeleton.find_bone(drive.track_get_path(track).get_subname(0))
+		if bone >= first_arm and bone < first_leg and drive.track_get_type(track) == Animation.TYPE_ROTATION_3D:
+			skeleton.set_bone_pose_rotation(bone, drive.rotation_track_interpolate(track, 1.0))
 
 # The way the player is looking, compared to the body
 func get_head_turn() -> Vector3:

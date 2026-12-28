@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/Part.gd" id="part"]
+
+[sub_resource type="BoxShape3D" id="Box"]
+resource_local_to_scene = true
+
+[node name="Part" type="RigidBody3D" groups=["Part"]]
+collision_layer = 2
+continuous_cd = true
+script = ExtResource("part")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Box")

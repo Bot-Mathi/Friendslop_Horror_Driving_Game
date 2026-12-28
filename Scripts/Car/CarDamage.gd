@@ -1,22 +1,18 @@
 extends Node
 
-# The car gets damaged when it crashes. The faster the crash, the more damage.
+# Finds out when the car crashes. The faster the crash, the more parts fly off (CarParts.gd).
 # Speeds are in meters per second. Multiply by 3.6 to get km/h.
 # Only the computer that moves the car looks for crashes, and then it tells everyone
 
-signal crash(crash_speed : float) # Every crash that damages the car
+signal crash(crash_speed : float) # Every crash that hurts
 signal big_crash(crash_velocity : Vector3) # Throws everyone out of the car
 
-@export var max_health : float = 100.0
 @export var safe_speed : float = 3.0 # Crashes slower than this do nothing
-@export var damage_per_speed : float = 4.0 # Damage for each m/s above safe_speed
 @export var throw_out_speed : float = 22.2 # Drive faster than this (80 km/h) when you crash, and you fly out of the car
-@export var lowest_engine_power : float = 0.35 # Engine power right before the car is completely broken
 
 var _last_velocity : Vector3
 
 @onready var CAR = get_parent()
-@onready var health : float = max_health
 
 func _physics_process(_delta: float) -> void:
 	if not is_multiplayer_authority() or CAR.freeze:
@@ -31,6 +27,7 @@ func _physics_process(_delta: float) -> void:
 
 	if crash_speed > safe_speed:
 		has_crashed.rpc(crash_speed)
+		CAR.PARTS.crash(crash_speed, _last_velocity)
 	# People fly the way they were driving. If something hit them while they stood still, they fly the way it pushed them
 	var velocity = _last_velocity
 	if CAR.linear_velocity.length() > velocity.length():
@@ -43,17 +40,8 @@ func _physics_process(_delta: float) -> void:
 
 @rpc("call_local")
 func has_crashed(crash_speed : float):
-	take_damage((crash_speed - safe_speed) * damage_per_speed)
 	crash.emit(crash_speed)
 
 @rpc("call_local")
 func has_crashed_hard(crash_velocity : Vector3):
 	big_crash.emit(crash_velocity)
-
-func take_damage(damage : float):
-	health = max(health - damage, 0.0)
-	CAR.engine_power = lerp(lowest_engine_power, 1.0, health / max_health)
-
-	if health == 0:
-		CAR.engine_power = 0.0
-		CAR.ENGINE_SOUND.stop()

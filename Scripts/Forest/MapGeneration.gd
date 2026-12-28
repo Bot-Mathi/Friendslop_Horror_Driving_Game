@@ -29,6 +29,10 @@ const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters
 @export var gas_stations : Array[PackedScene] # Each gas station is a random one of these
 @export_range(0, 8) var gas_station_count : int = 3 # There can be fewer, if the map is too small for all of them
 
+@export_group("Parked cars")
+@export var parked_car : PackedScene
+@export_range(0, 20) var parked_car_count : int = 8 # Empty cars beside random roads. Everyone can drive them
+
 @export_group("Forest")
 @export var trees : Array[PackedScene]
 @export_range(2, 10) var tree_spacing : int = 3 # How many cells each tree has for itself. Lower is more dense
@@ -69,6 +73,7 @@ var _start_point : int
 var _start_side : int
 var _building_points : Array[int] # The first one is Don's garage, and the rest are gas stations
 var _building_positions : Array[Vector2]
+var _parked_cars = [] # The road point and the side of the road for each parked car
 
 func _ready():
 	if map_seed == 0:
@@ -87,14 +92,16 @@ func _ready():
 	choose_start()
 	choose_building_places()
 	make_trails()
+	choose_car_places()
 	make_heights()
 	make_ground()
 	place_rubble()
 	plant_trees()
 	plant_bushes()
-	park(car, 0)
-	park(vespa, 1)
+	park(car, get_start_spot(0), _start_side)
+	park(vespa, get_start_spot(1), _start_side)
 	place_buildings()
+	place_parked_cars()
 
 # ---- Roads ----
 
@@ -272,6 +279,26 @@ func add_trail(start : Vector2, end : Vector2):
 	for trail_point in curve.get_baked_points():
 		update_distances(_trail_distances, trail_point)
 
+# The parked cars stand at random places along all the roads
+func choose_car_places():
+	for i in 1000: # Many of the random places don't fit, so try a lot of times
+		if _parked_cars.size() == parked_car_count:
+			break
+		var point = randi_range(0, _road_points.size() - 1)
+		var side = [-1, 1].pick_random()
+		if is_car_place_free(point, side):
+			_parked_cars.append([point, side])
+			for meter in range(-2, 3): # The ground under the car counts as a trail, so nothing else is placed there
+				update_distances(_trail_distances, get_road_side(point + meter, side, 2.0))
+
+func is_car_place_free(point : int, side : int) -> bool:
+	for place in _road_places: # Not where roads meet
+		if _road_points[point].distance_to(place) < 20:
+			return false
+	# Not on a trail, or close to the start, a building or another parked car
+	var pos = get_road_side(point, side, 2.0)
+	return is_inside(pos) and _trail_distances[get_index_near(pos)] > 15
+
 # Tell all the ground points around a road or trail point how close it is
 func update_distances(distances : PackedFloat32Array, point : Vector2):
 	var center_x = int((point.x + map_width / 2) / CELL_SIZE)
@@ -443,7 +470,7 @@ func get_normal(x : int, z : int) -> Vector3:
 func get_mud(pos : Vector2) -> float:
 	return (mud_noise.get_noise_2dv(pos) + 1) / 2 - (1 - mud_amount)
 
-# ---- Rubble, trees, car, players and buildings ----
+# ---- Rubble, trees, cars, players and buildings ----
 
 # Small stones along the edge of the road. They have no collision, so the car just drives over them
 func place_rubble():
@@ -514,14 +541,16 @@ func plant_bushes():
 			new_bush.view_distance = tree_view_distance
 			add_child(new_bush)
 
-# Spot 0 is first in the row, and the rest of the row is behind it.
-# It is on the right side of the road, so the driver's door is towards the road
-func park(vehicle : Node3D, spot : int):
+# Where in the row at the start a car is parked. Spot 0 is first, and the rest of the row is behind it
+func get_start_spot(spot : int) -> int:
 	var forward = -_start_side # 1 is the way the road points go, and -1 is the opposite way
-	var point = _start_point + forward * int((parking_spots - 1) * PARKING_LENGTH / 2)
-	point -= forward * int(spot * PARKING_LENGTH)
-	var back = get_ground_point(get_road_side(point - forward, _start_side, 2.0))
-	var front = get_ground_point(get_road_side(point + forward, _start_side, 2.0))
+	var first = _start_point + forward * int((parking_spots - 1) * PARKING_LENGTH / 2)
+	return first - forward * int(spot * PARKING_LENGTH)
+
+# Parks beside a road point. The road is always to the left of the car, so the driver's door is towards it
+func park(vehicle : Node3D, point : int, side : int):
+	var back = get_ground_point(get_road_side(point + side, side, 2.0))
+	var front = get_ground_point(get_road_side(point - side, side, 2.0))
 	vehicle.global_position = (back + front) / 2 + Vector3.UP * 0.5
 	vehicle.global_basis = Basis.looking_at(front - back)
 
@@ -541,3 +570,15 @@ func place_buildings():
 		# The open side is towards the road
 		var to_road = _road_points[_building_points[i]] - _building_positions[i]
 		building.global_basis = Basis.looking_at(Vector3(to_road.x, 0, to_road.y))
+
+# Everyone has the same seed, so all players get the same cars with the same colors
+func place_parked_cars():
+	for i in _parked_cars.size():
+		var new_car = parked_car.instantiate()
+		new_car.name = "ParkedCar" + str(i) # It has to have the same name for all players, so they can share it
+		add_child(new_car)
+		park(new_car, _parked_cars[i][0], _parked_cars[i][1])
+		new_car.get_node("Car_Model").color = Color.from_hsv(randf(), randf_range(0.2, 0.9), randf_range(0.1, 0.6))
+		new_car.get_node("Lights").turned_on = false # They turn on when someone drives
+		for model in new_car.find_children("*", "MeshInstance3D", true, false):
+			model.visibility_range_end = tree_view_distance # Not drawn far away, like the trees

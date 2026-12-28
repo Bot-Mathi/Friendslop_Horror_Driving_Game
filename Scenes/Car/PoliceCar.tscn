@@ -1,0 +1,334 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bihyjegl3g27r" path="res://Scripts/Car/car.gd" id="1_02hxf"]
+[ext_resource type="Script" uid="uid://c535jvdt6hxct" path="res://Scripts/Car/wheel.gd" id="7_4iter"]
+[ext_resource type="AudioStream" uid="uid://dcq10hcl3mrff" path="res://Sounds/Engine.wav" id="10_2q5ox"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Smoke.tscn" id="11_ynajl"]
+[ext_resource type="Script" path="res://Scripts/Car/CarDamage.gd" id="12_damage"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Car/Car_Handbrake.glb" id="13_handbrake"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Vehicles/PoliceCar.glb" id="15_car"]
+[ext_resource type="Script" path="res://Scripts/Car/PaintColor.gd" id="16_paint"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Battery.glb" id="17_battery"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Door_L.glb" id="18_door_l"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Door_R.glb" id="19_door_r"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Engine.glb" id="20_engine"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Headlight.glb" id="21_headlight"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Hood.glb" id="22_hood"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Horn.glb" id="23_horn"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Number_Plate.glb" id="24_number_plate"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Radiator.glb" id="25_radiator"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Side_Mirror.glb" id="26_side_mirror"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/SteeringWheel.glb" id="27_steeringwheel"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wheel.glb" id="28_wheel"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wiper.glb" id="29_wiper"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Speedometer.glb" id="30_speedometer"]
+[ext_resource type="Script" path="res://Scripts/Car/Speedometer.gd" id="31_speedometer"]
+[ext_resource type="Script" path="res://Scripts/Car/Lights.gd" id="lights"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Back_Door_L.glb" id="40_back_door_l"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Back_Door_R.glb" id="41_back_door_r"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Lightbar.glb" id="42_lightbar"]
+[ext_resource type="Script" path="res://Scripts/Car/PoliceLights.gd" id="43_police_lights"]
+[ext_resource type="Script" path="res://Scripts/Car/CarParts.gd" id="parts"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Engine_Smoke.tscn" id="engine_smoke"]
+
+[sub_resource type="Curve" id="Curve_bt7kc"]
+_data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ypajo"]
+size = Vector3(0.25, 1.4262695, 1.4013672)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_fbuiu"]
+size = Vector3(1.828125, 1.35, 4.85)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_handbrake"]
+size = Vector3(0.24, 0.45, 0.5)
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_car"]
+friction = 0.3
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_car"]
+properties/0/path = NodePath(".:network_position")
+properties/0/spawn = false
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:network_rotation")
+properties/1/spawn = false
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:network_velocity")
+properties/2/spawn = false
+properties/2/replication_mode = 1
+properties/3/path = NodePath(".:network_spin")
+properties/3/spawn = false
+properties/3/replication_mode = 1
+properties/4/path = NodePath(".:steering")
+properties/4/spawn = false
+properties/4/replication_mode = 1
+properties/5/path = NodePath(".:throttle")
+properties/5/spawn = false
+properties/5/replication_mode = 1
+properties/6/path = NodePath(".:rpm")
+properties/6/spawn = false
+properties/6/replication_mode = 1
+properties/7/path = NodePath(".:handbrake_held")
+properties/7/spawn = false
+properties/7/replication_mode = 1
+properties/8/path = NodePath("Front_Left:rotation")
+properties/8/spawn = false
+properties/8/replication_mode = 1
+properties/9/path = NodePath("Front_Right:rotation")
+properties/9/spawn = false
+properties/9/replication_mode = 1
+properties/10/path = NodePath("Front_Left:spin")
+properties/10/spawn = false
+properties/10/replication_mode = 1
+properties/11/path = NodePath("Front_Left:compression")
+properties/11/spawn = false
+properties/11/replication_mode = 1
+properties/12/path = NodePath("Front_Left:is_slipping")
+properties/12/spawn = false
+properties/12/replication_mode = 1
+properties/13/path = NodePath("Front_Right:spin")
+properties/13/spawn = false
+properties/13/replication_mode = 1
+properties/14/path = NodePath("Front_Right:compression")
+properties/14/spawn = false
+properties/14/replication_mode = 1
+properties/15/path = NodePath("Front_Right:is_slipping")
+properties/15/spawn = false
+properties/15/replication_mode = 1
+properties/16/path = NodePath("Back_Left:spin")
+properties/16/spawn = false
+properties/16/replication_mode = 1
+properties/17/path = NodePath("Back_Left:compression")
+properties/17/spawn = false
+properties/17/replication_mode = 1
+properties/18/path = NodePath("Back_Left:is_slipping")
+properties/18/spawn = false
+properties/18/replication_mode = 1
+properties/19/path = NodePath("Back_Right:spin")
+properties/19/spawn = false
+properties/19/replication_mode = 1
+properties/20/path = NodePath("Back_Right:compression")
+properties/20/spawn = false
+properties/20/replication_mode = 1
+properties/21/path = NodePath("Back_Right:is_slipping")
+properties/21/spawn = false
+properties/21/replication_mode = 1
+properties/22/path = NodePath(".:brake")
+properties/22/spawn = false
+properties/22/replication_mode = 1
+
+[node name="Police Car" type="RigidBody3D" groups=["Car"]]
+collision_layer = 9
+mass = 1950.0
+inertia = Vector3(6200, 5300, 2450)
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.18, 0.05)
+physics_material_override = SubResource("PhysicsMaterial_car")
+freeze_mode = 1
+freeze = true
+script = ExtResource("1_02hxf")
+torque_curve = SubResource("Curve_bt7kc")
+
+[node name="Car_Model" parent="." instance=ExtResource("15_car")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+script = ExtResource("16_paint")
+color = Color(0.03, 0.03, 0.035, 1)
+
+[node name="Engine" parent="Car_Model/Mount_Engine" instance=ExtResource("20_engine")]
+
+[node name="Battery" parent="Car_Model/Mount_Battery" instance=ExtResource("17_battery")]
+
+[node name="Hood" parent="Car_Model/Mount_Hood" instance=ExtResource("22_hood")]
+
+[node name="Radiator" parent="Car_Model/Mount_Radiator" instance=ExtResource("25_radiator")]
+
+[node name="SteeringWheel" parent="Car_Model/Mount_SteeringWheel" instance=ExtResource("27_steeringwheel")]
+
+[node name="Speedometer" parent="Car_Model/Mount_Speedometer" node_paths=PackedStringArray("vehicle") instance=ExtResource("30_speedometer")]
+script = ExtResource("31_speedometer")
+vehicle = NodePath("../../..")
+
+[node name="Horn" parent="Car_Model/Mount_Horn" instance=ExtResource("23_horn")]
+
+[node name="Wiper" parent="Car_Model/Mount_Wiper" instance=ExtResource("29_wiper")]
+
+[node name="Number_Plate" parent="Car_Model/Mount_Number_Plate" instance=ExtResource("24_number_plate")]
+
+[node name="Headlight" parent="Car_Model/Mount_Headlight_L" instance=ExtResource("21_headlight")]
+
+[node name="Side_Mirror" parent="Car_Model/Mount_Side_Mirror_L" instance=ExtResource("26_side_mirror")]
+
+[node name="Headlight" parent="Car_Model/Mount_Headlight_R" instance=ExtResource("21_headlight")]
+
+[node name="Side_Mirror" parent="Car_Model/Mount_Side_Mirror_R" instance=ExtResource("26_side_mirror")]
+
+[node name="Door_L" parent="Car_Model/Mount_Door_L" instance=ExtResource("18_door_l")]
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Car_Model/Mount_Door_L/Door_L" groups=["Chair", "Driver"]]
+collision_layer = 2
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Car_Model/Mount_Door_L/Door_L/StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0673, 0.2436, -0.6889)
+shape = SubResource("BoxShape3D_ypajo")
+
+[node name="seat_pos" type="Marker3D" parent="Car_Model/Mount_Door_L/Door_L"]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -0.485, -0.913, -0.805)
+
+[node name="out_of_car_pos" type="Marker3D" parent="Car_Model/Mount_Door_L/Door_L"]
+transform = Transform3D(1.3113414e-07, 0, -1, 0, 1, 0, 1, 0, 1.3113414e-07, 0.515, -0.773, -1.605)
+
+[node name="Door_R" parent="Car_Model/Mount_Door_R" instance=ExtResource("19_door_r")]
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Car_Model/Mount_Door_R/Door_R" groups=["Chair"]]
+collision_layer = 2
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Car_Model/Mount_Door_R/Door_R/StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.067, 0.244, -0.689)
+shape = SubResource("BoxShape3D_ypajo")
+
+[node name="seat_pos" type="Marker3D" parent="Car_Model/Mount_Door_R/Door_R"]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.485, -0.913, -0.805)
+
+[node name="out_of_car_pos" type="Marker3D" parent="Car_Model/Mount_Door_R/Door_R"]
+transform = Transform3D(-2.1855693e-07, 0, 1, 0, 1, 0, -1, 0, -2.1855693e-07, -0.515, -0.773, -1.605)
+
+[node name="Back_Door_L" parent="Car_Model/Mount_Back_Door_L" instance=ExtResource("40_back_door_l")]
+
+[node name="Back_Door_R" parent="Car_Model/Mount_Back_Door_R" instance=ExtResource("41_back_door_r")]
+
+[node name="Lightbar" parent="Car_Model/Mount_Lightbar" node_paths=PackedStringArray("car_model") instance=ExtResource("42_lightbar")]
+script = ExtResource("43_police_lights")
+car_model = NodePath("../..")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Car_Model/Mount_Lightbar/Lightbar/Red_Light"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.395, 1.5, 0)
+light_color = Color(1, 0.08, 0.05, 1)
+light_energy = 3.0
+light_cull_mask = 1
+omni_range = 16.0
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Car_Model/Mount_Lightbar/Lightbar/Blue_Light"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.395, 1.5, 0)
+light_color = Color(0.1, 0.25, 1, 1)
+light_energy = 3.0
+light_cull_mask = 1
+omni_range = 16.0
+
+[node name="Front_Left" type="RayCast3D" parent="." node_paths=PackedStringArray("wheel_model", "opposite_wheel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.38, -1.4)
+script = ExtResource("7_4iter")
+wheel_model = NodePath("Wheel")
+opposite_wheel = NodePath("../Front_Right")
+
+[node name="Wheel" parent="Front_Left" instance=ExtResource("28_wheel")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Back_Right" type="RayCast3D" parent="." node_paths=PackedStringArray("wheel_model", "opposite_wheel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.38, 1.6)
+script = ExtResource("7_4iter")
+wheel_model = NodePath("Wheel")
+opposite_wheel = NodePath("../Back_Left")
+anti_roll = 8700.0
+
+[node name="Wheel" parent="Back_Right" instance=ExtResource("28_wheel")]
+
+[node name="Front_Right" type="RayCast3D" parent="." node_paths=PackedStringArray("wheel_model", "opposite_wheel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.38, -1.4)
+script = ExtResource("7_4iter")
+wheel_model = NodePath("Wheel")
+opposite_wheel = NodePath("../Front_Left")
+
+[node name="Wheel" parent="Front_Right" instance=ExtResource("28_wheel")]
+
+[node name="Back_Left" type="RayCast3D" parent="." node_paths=PackedStringArray("wheel_model", "opposite_wheel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.38, 1.6)
+script = ExtResource("7_4iter")
+wheel_model = NodePath("Wheel")
+opposite_wheel = NodePath("../Back_Right")
+anti_roll = 8700.0
+
+[node name="Wheel" parent="Back_Left" instance=ExtResource("28_wheel")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.97, 0.2)
+shape = SubResource("BoxShape3D_fbuiu")
+
+[node name="BushDetector" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 20
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BushDetector"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.97, 0.2)
+shape = SubResource("BoxShape3D_fbuiu")
+
+[node name="EngineSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("10_2q5ox")
+autoplay = true
+
+[node name="Smoke" parent="." instance=ExtResource("11_ynajl")]
+
+[node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.05
+replication_config = SubResource("SceneReplicationConfig_car")
+public_visibility = false
+
+[node name="Damage" type="Node" parent="."]
+script = ExtResource("12_damage")
+
+[node name="Parts" type="Node" parent="."]
+script = ExtResource("parts")
+
+[node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.87, -1.36)
+
+[node name="Handbrake" type="StaticBody3D" parent="." groups=["Handbrake"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.08)
+collision_layer = 2
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Handbrake"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -0.13)
+shape = SubResource("BoxShape3D_handbrake")
+
+[node name="Car_Handbrake" parent="Handbrake" instance=ExtResource("13_handbrake")]
+
+[node name="Headlight_Left" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.9986, 0.0523, 0, -0.0523, 0.9986, -0.66, 0.685, -2.25)
+light_color = Color(1, 0.93, 0.78, 1)
+light_energy = 40.0
+spot_range = 45.0
+spot_angle = 28.0
+spot_angle_attenuation = 0.7
+
+[node name="Headlight_Right" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.9986, 0.0523, 0, -0.0523, 0.9986, 0.66, 0.685, -2.25)
+light_color = Color(1, 0.93, 0.78, 1)
+light_energy = 40.0
+spot_range = 45.0
+spot_angle = 28.0
+spot_angle_attenuation = 0.7
+
+[node name="Lights" type="Node3D" parent="." node_paths=PackedStringArray("vehicle", "headlights", "lamps", "back_lights", "red_light")]
+script = ExtResource("lights")
+vehicle = NodePath("..")
+headlights = [NodePath("../Headlight_Left"), NodePath("../Headlight_Right")]
+lamps = [NodePath("../Car_Model/Mount_Headlight_L/Headlight/Lamp"), NodePath("../Car_Model/Mount_Headlight_R/Headlight/Lamp")]
+back_lights = NodePath("../Car_Model/Back_Lights")
+red_light = NodePath("Red_Light")
+
+[node name="Red_Light" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.75, 2.75)
+light_color = Color(1, 0.05, 0.02, 1)
+spot_range = 8.0
+spot_angle = 75.0
+
+[connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
+[connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]
+
+[editable path="Car_Model"]
+[editable path="Car_Model/Mount_Lightbar/Lightbar"]

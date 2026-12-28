@@ -20,6 +20,9 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/SteeringWheel.glb" id="steeringwheel"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wheel.glb" id="wheel"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wiper.glb" id="wiper"]
+[ext_resource type="Script" path="res://Scripts/Car/Lights.gd" id="lights"]
+[ext_resource type="Script" path="res://Scripts/Car/CarParts.gd" id="parts"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Engine_Smoke.tscn" id="engine_smoke"]
 
 [sub_resource type="Curve" id="TorqueCurve"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -86,6 +89,9 @@ properties/13/replication_mode = 1
 properties/14/path = NodePath("Back:is_slipping")
 properties/14/spawn = false
 properties/14/replication_mode = 1
+properties/15/path = NodePath(".:brake")
+properties/15/spawn = false
+properties/15/replication_mode = 1
 
 [node name="Vespa" type="RigidBody3D" groups=["Car", "Vespa"]]
 collision_layer = 9
@@ -215,6 +221,12 @@ public_visibility = false
 script = ExtResource("damage")
 throw_out_speed = 8.3
 
+[node name="Parts" type="Node" parent="."]
+script = ExtResource("parts")
+
+[node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.55, 0.55)
+
 [node name="Seats" type="Node3D" parent="."]
 
 [node name="Driver" type="Node3D" parent="Seats"]
@@ -248,6 +260,20 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.05, 0.62)
 
 [node name="out_of_car_pos" type="Marker3D" parent="Seats/Passenger"]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.9, 0, 0.62)
+
+[node name="Lights" type="Node3D" parent="." node_paths=PackedStringArray("vehicle", "headlights", "lamps", "back_lights", "red_light")]
+script = ExtResource("lights")
+vehicle = NodePath("..")
+headlights = [NodePath("../Vespa_Model/Fork/Headlight_Light")]
+lamps = [NodePath("../Vespa_Model/Fork/Mount_Headlight/Headlight/Lamp")]
+back_lights = NodePath("../Vespa_Model/Back_Lights")
+red_light = NodePath("Red_Light")
+
+[node name="Red_Light" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.55, 1.15)
+light_color = Color(1, 0.05, 0.02, 1)
+spot_range = 8.0
+spot_angle = 75.0
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

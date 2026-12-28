@@ -1,0 +1,141 @@
+extends Node
+
+# The parts on the car, the Vespa and the police car. A crash throws some of them off.
+# A part that is gone is only hidden, and a copy of it lies on the ground (Part.gd).
+# When someone puts a part back, the hidden one is shown again. That way every part always fits the vehicle it is put on
+
+# The parts are found by their name in the vehicle's scene.
+# score: How much of the crash it takes to throw it off. Important parts have a high score
+# throw: How much of the car's speed it flies away with. Heavy parts land close to the car
+# time: Seconds you hold E to put it back on
+const PARTS = {
+	"Engine": {"score": 50, "throw": 0.15, "time": 6.0},
+	"Battery": {"score": 20, "throw": 0.3, "time": 2.0},
+	"Wheel": {"score": 15, "throw": 0.7, "time": 3.0},
+	"Door_L": {"score": 10, "throw": 0.4, "time": 2.0},
+	"Door_R": {"score": 10, "throw": 0.4, "time": 2.0},
+	"Back_Door_L": {"score": 10, "throw": 0.4, "time": 2.0},
+	"Back_Door_R": {"score": 10, "throw": 0.4, "time": 2.0},
+	"SteeringWheel": {"score": 10, "throw": 0.5, "time": 2.0},
+	"Radiator": {"score": 10, "throw": 0.3, "time": 2.0},
+	"Hood": {"score": 5, "throw": 0.4, "time": 2.0},
+	"Headlight": {"score": 5, "throw": 0.6, "time": 1.0},
+	"Side_Mirror": {"score": 3, "throw": 0.6, "time": 1.0},
+	"Horn": {"score": 3, "throw": 0.6, "time": 1.0},
+	"Lightbar": {"score": 3, "throw": 0.5, "time": 1.0},
+	"Wiper": {"score": 2, "throw": 0.6, "time": 1.0},
+	"Number_Plate": {"score": 1, "throw": 0.6, "time": 1.0},
+}
+const LOOSE_PART = preload("res://Scenes/Car/Part.tscn")
+const OUTLINE = preload("res://Scenes/Car/Part_Outline.tres")
+
+@export var score_per_speed : float = 1.8 # Score for each m/s the car loses in the crash. 1.8 is half the speed in km/h
+@export var max_lost_parts : int = 6 # The most parts one crash can throw off
+@export var side_speed : float = 3.0 # How fast the parts fly away from the car
+@export var up_speed : float = 3.0
+@export var reach : float = 1.5 # How many meters from its place you can look, and still put a part on
+
+var parts : Array[Node3D] = [] # Every part the vehicle is built with. The order is the same for everyone
+var missing : Array[Node3D] = [] # The parts that are gone
+var battery_is_dead : bool = false
+
+@onready var CAR = get_parent()
+
+func _ready():
+	for model in CAR.find_children("*", "Node3D"):
+		# The model inside a part can have the same name as the part
+		if model.name in PARTS and not model.get_parent() in parts:
+			parts.append(model)
+
+func has_part(part_name : String) -> bool:
+	if part_name == "Battery" and battery_is_dead:
+		return false
+	return parts.any(func(part): return part.name == part_name and not part in missing)
+
+# How much of the vehicle is left. 100 is everything, and 0 is nothing
+func get_condition() -> float:
+	var all = 0.0
+	var left = 0.0
+	for part in parts:
+		var score = PARTS[part.name].score
+		all += score
+		if not part in missing:
+			left += score
+	return left / all * 100
+
+# ---- Losing parts ----
+
+# The Damage node calls this, only on the computer that moves the car.
+# The crash has a score, and random parts fly off until it is used up
+func crash(crash_speed : float, car_velocity : Vector3):
+	var score = crash_speed * score_per_speed
+	var lost_parts = 0
+	var random_parts = parts.duplicate()
+	random_parts.shuffle()
+	for part in random_parts:
+		var part_score = PARTS[part.name].score
+		if not part in missing and part_score <= score and lost_parts < max_lost_parts:
+			score -= part_score
+			lost_parts += 1
+			throw_off.rpc(parts.find(part), get_throw_velocity(part, car_velocity), randi())
+
+func get_throw_velocity(part : Node3D, car_velocity : Vector3) -> Vector3:
+	var direction = CAR.global_position.direction_to(part.global_position)
+	var velocity = car_velocity * PARTS[part.name].throw * randf_range(0.7, 1.3)
+	velocity += Vector3(direction.x, 0, direction.z) * side_speed
+	velocity += Vector3.UP * up_speed * randf_range(0.5, 1.5)
+	return velocity
+
+# The number gives the loose part the same name on every computer
+@rpc("call_local")
+func throw_off(part_index : int, velocity : Vector3, number : int):
+	var part = parts[part_index]
+	if part in missing:
+		return
+	missing.append(part)
+	part.hide()
+
+	var loose_part = LOOSE_PART.instantiate()
+	loose_part.name = "Part" + str(number)
+	loose_part.type = part.name
+	loose_part.is_dead = part.name == "Battery" and battery_is_dead
+	loose_part.add_collision_exception_with(CAR)
+	CAR.add_sibling(loose_part, true)
+	loose_part.copy_model(part)
+	loose_part.linear_velocity = velocity
+	loose_part.angular_velocity = velocity.cross(Vector3.UP) + CAR.global_basis.x
+
+# ---- Putting parts back ----
+
+# The empty place for a part that is closest to where you look. It is null if the part doesn't fit there
+func get_free_place(part_name : String, look_at : Vector3) -> Node3D:
+	var closest = null
+	var distance = reach
+	for part in parts:
+		var is_free = part in missing or (part.name == "Battery" and battery_is_dead)
+		if is_free and part.name == part_name and part.global_position.distance_to(look_at) < distance:
+			closest = part
+			distance = part.global_position.distance_to(look_at)
+	return closest
+
+# Shows where the part you carry belongs. Only you see it
+func show_outline(part : Node3D, on : bool):
+	part.visible = on or not part in missing
+	for model in part.find_children("*", "MeshInstance3D", true, false):
+		model.material_override = OUTLINE if on else null
+
+# This runs for everyone
+func put_on(part : Node3D, loose_part : RigidBody3D):
+	if not part in missing: # The dead battery falls out
+		throw_off(parts.find(part), get_throw_velocity(part, Vector3.ZERO), loose_part.name.hash())
+	missing.erase(part)
+	show_outline(part, false)
+	if part.name == "Battery":
+		battery_is_dead = loose_part.is_dead
+	# It keeps the color it had on the other car
+	part.get_child(0).set_instance_shader_parameter("paint_color", loose_part.get_color())
+	CAR.wake_up()
+
+# The battery stays in the car, but it has no power left. Call it on everyone's computer
+func kill_battery():
+	battery_is_dead = has_part("Battery") or battery_is_dead

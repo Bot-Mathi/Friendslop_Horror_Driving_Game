@@ -23,6 +23,9 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Wiper.glb" id="29_wiper"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Speedometer.glb" id="30_speedometer"]
 [ext_resource type="Script" path="res://Scripts/Car/Speedometer.gd" id="31_speedometer"]
+[ext_resource type="Script" path="res://Scripts/Car/Lights.gd" id="lights"]
+[ext_resource type="Script" path="res://Scripts/Car/CarParts.gd" id="parts"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Engine_Smoke.tscn" id="engine_smoke"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -107,6 +110,9 @@ properties/20/replication_mode = 1
 properties/21/path = NodePath("Back_Right:is_slipping")
 properties/21/spawn = false
 properties/21/replication_mode = 1
+properties/22/path = NodePath(".:brake")
+properties/22/spawn = false
+properties/22/replication_mode = 1
 
 [node name="Car" type="RigidBody3D" unique_id=1390970937 groups=["Car"]]
 collision_layer = 9
@@ -247,6 +253,12 @@ public_visibility = false
 [node name="Damage" type="Node" parent="."]
 script = ExtResource("12_damage")
 
+[node name="Parts" type="Node" parent="."]
+script = ExtResource("parts")
+
+[node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -1.16)
+
 [node name="Handbrake" type="StaticBody3D" parent="." groups=["Handbrake"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.08)
 collision_layer = 2
@@ -273,6 +285,20 @@ light_energy = 40.0
 spot_range = 45.0
 spot_angle = 28.0
 spot_angle_attenuation = 0.7
+
+[node name="Lights" type="Node3D" parent="." node_paths=PackedStringArray("vehicle", "headlights", "lamps", "back_lights", "red_light")]
+script = ExtResource("lights")
+vehicle = NodePath("..")
+headlights = [NodePath("../Headlight_Left"), NodePath("../Headlight_Right")]
+lamps = [NodePath("../Car_Model/Mount_Headlight_L/Headlight/Lamp"), NodePath("../Car_Model/Mount_Headlight_R/Headlight/Lamp")]
+back_lights = NodePath("../Car_Model/Back_Lights")
+red_light = NodePath("Red_Light")
+
+[node name="Red_Light" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.75, 1.95)
+light_color = Color(1, 0.05, 0.02, 1)
+spot_range = 8.0
+spot_angle = 75.0
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

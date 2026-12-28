@@ -64,6 +64,10 @@ var is_driver : bool: # The passenger on the Vespa can become the driver, so alw
 var _held_door : StaticBody3D # The door you are holding E on
 var _door_timer : float = 0.0 # Seconds you have held E
 
+var carried : RigidBody3D # The car part in your hands
+var _place : Node3D # The empty place on the car you look at, where the part fits
+var _place_timer : float = 0.0 # Seconds you have held E to put the part on
+
 var is_down : bool = false # Fell out of the car, and not standing yet
 var _lying : float = 0.0 # 1 is flat on the stomach, 0 is standing
 var _lie_timer : float = 0.0
@@ -135,10 +139,15 @@ func _input(event: InputEvent) -> void:
 				uncrouch_check()
 			
 	if event.is_action_pressed("interact"):
-		if can_interact():
+		if carried != null:
+			if _place == null: # Otherwise you are putting it on
+				drop_part.rpc()
+		elif can_interact():
 			var body = RAYCAST_VISION.get_collider()
 			print_debug(RAYCAST_VISION.get_collider())
-			if body.is_in_group("Handbrake"):
+			if body.is_in_group("Part"):
+				ask_to_take_part.rpc_id(1, body.get_path())
+			elif body.is_in_group("Handbrake"):
 				car.lock_handbrake.rpc(not car.handbrake_locked)
 			else:
 				var seat_body = door if driving else body.owner.get_free_seat(body)
@@ -278,6 +287,72 @@ func leave_car():
 	car.get_node("Damage").big_crash.disconnect(fly_out_of_car)
 	car.get_node("Damage").crash.disconnect(crash)
 
+# ---- Car parts ----
+
+# Only the host answers this, so two people can't take the same part
+@rpc("any_peer", "call_local")
+func ask_to_take_part(part_path : NodePath):
+	var part = get_node_or_null(part_path)
+	if part != null and part.carrier == null and carried == null:
+		take_part.rpc(part_path)
+
+@rpc("any_peer", "call_local")
+func take_part(part_path : NodePath):
+	carried = get_node(part_path)
+	carried.pick_up(self)
+
+@rpc("call_local")
+func drop_part():
+	if carried != null:
+		carried.drop()
+		carried = null
+
+# Hold E to put the part you carry on a car. Heavy parts take longer
+func put_on_part(delta : float):
+	var new_place = get_place()
+	if new_place != _place:
+		if _place != null:
+			_place.owner.PARTS.show_outline(_place, false)
+		if new_place != null:
+			new_place.owner.PARTS.show_outline(new_place, true)
+		_place = new_place
+		_place_timer = 0.0
+		RETICAL.fill = 0
+
+	if _place == null:
+		return
+	var time = _place.owner.PARTS.PARTS[carried.type].time
+	if not Input.is_action_pressed("interact"):
+		_place_timer = 0.0
+	elif _place_timer < time:
+		_place_timer = min(_place_timer + delta, time)
+		if _place_timer == time:
+			ask_to_put_on.rpc_id(1, _place.get_path())
+	RETICAL.fill = _place_timer / time
+
+# The place on the car where the part in your hands fits
+func get_place() -> Node3D:
+	if carried == null or is_down or not RAYCAST_VISION.is_colliding():
+		return null
+	var body = RAYCAST_VISION.get_collider()
+	var vehicle = body if body.is_in_group("Car") else body.owner # The seats are also bodies, and the car owns them
+	if vehicle == null or not vehicle.is_in_group("Car"):
+		return null
+	return vehicle.PARTS.get_free_place(carried.type, RAYCAST_VISION.get_collision_point())
+
+@rpc("any_peer", "call_local")
+func ask_to_put_on(place_path : NodePath):
+	var place = get_node(place_path)
+	if carried != null and place.owner.PARTS.get_free_place(carried.type, place.global_position) == place:
+		put_on.rpc(place_path)
+
+@rpc("any_peer", "call_local")
+func put_on(place_path : NodePath):
+	var place = get_node(place_path)
+	place.owner.PARTS.put_on(place, carried)
+	carried.queue_free()
+	carried = null
+
 # Everything that hurts the player calls this
 func take_damage(damage : float):
 	health = max(health - damage, 0.0)
@@ -309,6 +384,7 @@ func hit_by_car(new_car : RigidBody3D):
 		return
 
 	take_damage(hit_velocity.length() * 3.6 * CRASH_DAMAGE)
+	drop_part.rpc()
 	if _is_crouching:
 		_holding_crouch = false
 		crouching(false)
@@ -380,6 +456,8 @@ func can_interact() -> bool:
 		return false
 
 	var body = RAYCAST_VISION.get_collider()
+	if body.is_in_group("Part"):
+		return not driving
 	if driving:
 		return body == door or body.is_in_group("Handbrake")
 	return body.is_in_group("Chair") and body.owner.get_free_seat(body) != null
@@ -406,6 +484,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	hold_door(delta)
+	put_on_part(delta)
 	update_interact_text()
 	update_car_meter()
 	HEALTH_TEXT.text = str(ceili(health)) + " HP"
@@ -533,19 +612,24 @@ func move_head(delta : float):
 	CAMERA.fov = lerp(CAMERA.fov, FOV_SPRINT if _is_sprinting else FOV_DEFAULT, 6 * delta)
 
 func update_interact_text():
+	if carried != null:
+		INTERACT_TEXT.visible = true
+		INTERACT_TEXT.text = "PRESS (E) TO DROP" if _place == null else "HOLD (E)"
+		return
+
 	INTERACT_TEXT.visible = _held_door == null and can_interact()
 	if INTERACT_TEXT.visible:
-		var is_handbrake = RAYCAST_VISION.get_collider().is_in_group("Handbrake")
-		INTERACT_TEXT.text = "PRESS (E)" if is_handbrake else "HOLD (E)"
+		var body = RAYCAST_VISION.get_collider()
+		var only_press = body.is_in_group("Handbrake") or body.is_in_group("Part")
+		INTERACT_TEXT.text = "PRESS (E)" if only_press else "HOLD (E)"
 
 func update_car_meter():
 	CAR_METER.visible = driving
 	HANDBRAKE_TEXT.visible = driving
 	if driving:
 		CAR_METER.get_node("Label").text = car.name.to_upper()
-		var damage = car.get_node("Damage")
-		CAR_METER.value = damage.health / damage.max_health * 100
-		# Green when the car is fine, and red when it is almost broken
+		CAR_METER.value = car.PARTS.get_condition()
+		# Green when the car has all its parts, and red when most of them are gone
 		CAR_METER.self_modulate = Color.RED.lerp(Color.GREEN, CAR_METER.value / 100)
 		# Red when the handbrake is on
 		HANDBRAKE_TEXT.self_modulate = Color.RED if car.handbrake_on else Color.DIM_GRAY

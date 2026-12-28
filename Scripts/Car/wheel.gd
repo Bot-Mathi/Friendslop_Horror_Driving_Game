@@ -13,6 +13,9 @@ const GROUNDS = {
 	"Grass": {"grip": 1.0, "forward_grip": 0.8, "stiffness": 100000.0, "rolling_resistance": 30.0},
 }
 
+const SCRAPE_BRAKE = 2.5 # How hard a corner without a wheel brakes
+const SCRAPE_WEIGHT = 2.0 # How hard it hangs down
+
 @export var wheel_model : Node3D
 @export var opposite_wheel : RayCast3D # The wheel on the other side of the car
 @export var radius : float = 0.355
@@ -42,12 +45,19 @@ func _process(delta: float) -> void:
 	wheel_model.position.y = min(compression - spring_length, 0.0)
 	wheel_model.rotate_x(-spin * delta)
 
+# The wheel fell off in a crash
+func is_missing() -> bool:
+	return wheel_model in CAR.PARTS.missing
+
 func update_wheel(engine_torque : float, brake_torque : float, delta : float):
 	spin += engine_torque / spin_weight * delta
 	spin = move_toward(spin, 0.0, (brake_torque + ground.rolling_resistance) / spin_weight * delta)
 
+	if is_missing():
+		scrape()
+
 	force_raycast_update()
-	if not is_colliding():
+	if is_missing() or not is_colliding():
 		compression = 0.0
 		is_slipping = false
 		return
@@ -64,6 +74,11 @@ func update_wheel(engine_torque : float, brake_torque : float, delta : float):
 	force += global_basis.x * tire_force.x
 	force -= global_basis.z * tire_force.y
 	CAR.apply_force(force, ground_point - CAR.global_position)
+
+# Without the wheel, this corner of the car hangs down and scrapes along the ground, so the car pulls to that side
+func scrape():
+	var force = -CAR.linear_velocity.limit_length(1.0) * SCRAPE_BRAKE + Vector3.DOWN * SCRAPE_WEIGHT
+	CAR.apply_force(force * CAR.mass, global_position - CAR.global_position)
 
 func get_ground() -> Dictionary:
 	for type in GROUNDS:

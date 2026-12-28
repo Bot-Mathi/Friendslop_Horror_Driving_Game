@@ -136,6 +136,7 @@ trail_count = 40
 trail_width = 5.0
 garage = NodePath("../Garage")
 gas_stations = Array[PackedScene]([ExtResource("gas_moldy"), ExtResource("gas_burnt"), ExtResource("gas_wooden")])
+parked_car = ExtResource("car")
 trees = Array[PackedScene]([ExtResource("tall"), ExtResource("crooked"), ExtResource("old"), ExtResource("young"), ExtResource("twisted"), ExtResource("giant"), ExtResource("forked"), ExtResource("dead")])
 tree_view_distance = 80.0
 bush = ExtResource("bush")

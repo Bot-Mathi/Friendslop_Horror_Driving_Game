@@ -30,8 +30,11 @@ func _physics_process(delta: float) -> void:
 	super(delta) # Runs the same function in Vehicle.gd first
 	turn_fork(delta)
 
-	# The seats stay upright when it has fallen, so you can walk up to it like normal
+	# The seats stay upright when it has fallen, so you can walk up to it like normal.
+	# The boxes you look at to get on lie down together with the model
 	SEATS.global_rotation = Vector3(0, global_rotation.y, 0) if has_fallen else global_rotation
+	DRIVER_SEAT.global_rotation = global_rotation
+	PASSENGER_SEAT.global_rotation = global_rotation
 
 # It doesn't matter where you look. You drive if nobody else does, and else you are the passenger
 func get_free_seat(_seat : StaticBody3D) -> StaticBody3D:

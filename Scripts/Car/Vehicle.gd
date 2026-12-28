@@ -37,6 +37,9 @@ const RADIANS_TO_RPM = 60.0 / TAU
 @export var high_speed_steering : float = 0.08 # Higher turns the wheels less when it drives fast
 @export var countersteer_assist : float = 1.0 # Turns the wheels towards where the car is sliding
 
+@export_group("Missing Parts")
+@export var overheat_speed : float = 14.0 # Without a radiator, the engine has no power above this speed. 14 is 50 km/h
+
 @export_group("Sound")
 @export var volume : float = 0.3 # Twice as loud with full throttle
 
@@ -54,7 +57,6 @@ var passenger : int = 0
 var handbrake_locked : bool = true # E on the lever. It stays on or off when you leave the car
 var handbrake_held : bool = false # Space while driving. It lets go when you do
 var handbrake_on : bool = true # True when the handbrake is locked or held
-var engine_power : float = 1.0 # CarDamage lowers this when the car crashes
 
 var open_doors = [] # The doors someone is climbing through. The players set this
 
@@ -82,6 +84,7 @@ var network_spin : Vector3
 @onready var WHEELS = FRONT_WHEELS + BACK_WHEELS
 @onready var ENGINE_SOUND = $EngineSound
 @onready var SYNCHRONIZER = $Synchronizer
+@onready var PARTS = $Parts
 
 func _ready():
 	set_physics_process(false) # The car is frozen until everyone is here
@@ -164,6 +167,28 @@ func follow_network(delta : float):
 func lock_handbrake(on : bool):
 	handbrake_locked = on
 
+# ---- Missing parts ----
+
+func engine_works() -> bool:
+	return PARTS.has_part("Engine") and PARTS.has_part("Battery")
+
+# The car can drive without one wheel, but the Vespa needs both
+func has_enough_wheels() -> bool:
+	var missing_wheels = 0
+	for wheel in WHEELS:
+		if wheel.is_missing():
+			missing_wheels += 1
+	return missing_wheels < WHEELS.size() / 2.0
+
+func has_power() -> bool:
+	if not PARTS.has_part("Radiator") and abs(speed) > overheat_speed:
+		return false
+	return engine_works() and has_enough_wheels()
+
+# A parked car sleeps, so it has to wake up when it gets a new wheel
+func wake_up():
+	_still_time = 0.0
+
 # ---- Driving ----
 
 func get_input():
@@ -189,6 +214,8 @@ func get_input():
 		brake = old_throttle
 
 func steer(delta : float):
+	if not PARTS.has_part("SteeringWheel"):
+		steering_input = 0.0
 	var steering_change = steering_speed / max(abs(speed), 1.0) * delta
 	steering = move_toward(steering, steering_input, steering_change)
 
@@ -211,6 +238,7 @@ func park(delta : float):
 	else:
 		_still_time = 0.0
 	sleeping = _still_time > 1.0
+	SYNCHRONIZER.replication_interval = 1.0 if sleeping else 0.05 # A parked car has almost nothing to tell the others
 
 func change_gear(delta : float):
 	# Wait until the last gear change is done
@@ -254,8 +282,8 @@ func drive(delta : float):
 
 	var torque = 0.0
 	# No power while changing gear, or when the engine spins too fast
-	if _shift_timer <= 0 and rpm < max_rpm:
-		torque = torque_curve.sample(rpm / max_rpm) * max_torque * throttle * engine_power
+	if _shift_timer <= 0 and rpm < max_rpm and has_power():
+		torque = torque_curve.sample(rpm / max_rpm) * max_torque * throttle
 	if rpm > idle_rpm:
 		torque -= rpm * engine_drag
 
@@ -294,6 +322,7 @@ func stop_spin():
 		apply_torque(-global_basis.y * angular_velocity.y * slide * anti_spin)
 
 func engine_sound():
+	ENGINE_SOUND.stream_paused = driver == 0 or not engine_works() # The engine is off when nobody drives
 	ENGINE_SOUND.pitch_scale = max(rpm, idle_rpm) / 8000.0
 	ENGINE_SOUND.volume_db = linear_to_db(volume + throttle * volume)
 
