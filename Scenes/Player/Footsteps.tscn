@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Player/Footsteps.gd" id="footsteps"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepAsphalt1.wav" id="step_asphalt1"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepAsphalt2.wav" id="step_asphalt2"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepAsphalt3.wav" id="step_asphalt3"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepAsphalt4.wav" id="step_asphalt4"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepAsphalt5.wav" id="step_asphalt5"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepDirt1.wav" id="step_dirt1"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepDirt2.wav" id="step_dirt2"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepDirt3.wav" id="step_dirt3"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepDirt4.wav" id="step_dirt4"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepDirt5.wav" id="step_dirt5"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepGrass1.wav" id="step_grass1"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepGrass2.wav" id="step_grass2"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepGrass3.wav" id="step_grass3"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepGrass4.wav" id="step_grass4"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/StepGrass5.wav" id="step_grass5"]
+
+[sub_resource type="AudioStreamRandomizer" id="Steps_Asphalt"]
+random_pitch = 1.08
+streams_count = 5
+stream_0/stream = ExtResource("step_asphalt1")
+stream_1/stream = ExtResource("step_asphalt2")
+stream_2/stream = ExtResource("step_asphalt3")
+stream_3/stream = ExtResource("step_asphalt4")
+stream_4/stream = ExtResource("step_asphalt5")
+
+[sub_resource type="AudioStreamRandomizer" id="Steps_Dirt"]
+random_pitch = 1.08
+streams_count = 5
+stream_0/stream = ExtResource("step_dirt1")
+stream_1/stream = ExtResource("step_dirt2")
+stream_2/stream = ExtResource("step_dirt3")
+stream_3/stream = ExtResource("step_dirt4")
+stream_4/stream = ExtResource("step_dirt5")
+
+[sub_resource type="AudioStreamRandomizer" id="Steps_Grass"]
+random_pitch = 1.08
+streams_count = 5
+stream_0/stream = ExtResource("step_grass1")
+stream_1/stream = ExtResource("step_grass2")
+stream_2/stream = ExtResource("step_grass3")
+stream_3/stream = ExtResource("step_grass4")
+stream_4/stream = ExtResource("step_grass5")
+
+[node name="Footsteps" type="RayCast3D"]
+enabled = false
+script = ExtResource("footsteps")
+
+[node name="Asphalt" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+stream = SubResource("Steps_Asphalt")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="Dirt" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+stream = SubResource("Steps_Dirt")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="Grass" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+stream = SubResource("Steps_Grass")
+unit_size = 2.0
+max_distance = 40.0

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://Scripts/Monsters/Tazer.gd" id="tazer"]
 [ext_resource type="AudioStream" path="res://Sounds/Tazer.wav" id="sound"]
+[ext_resource type="AudioStream" path="res://Sounds/Police/TazerHit.wav" id="hit_sound"]
 
 [sub_resource type="StandardMaterial3D" id="Yellow"]
 albedo_color = Color(0.75, 0.6, 0.05, 1)
@@ -61,5 +62,10 @@ mesh = SubResource("Wire")
 
 [node name="Sound" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("sound")
+unit_size = 5.0
+max_distance = 60.0
+
+[node name="HitSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("hit_sound")
 unit_size = 5.0
 max_distance = 60.0

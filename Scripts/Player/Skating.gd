@@ -44,6 +44,7 @@ var pairs : int = 0 # How many pairs you got from the game. Each pair needs its 
 var is_pushing : bool = false # The Synchronizer node sends it to your friends, so they see the right animation
 var stamina_use : float = 0.0 # How much stamina the hill costs each second. Sprinting costs extra (PlayerMovement.gd)
 var _take_off_timer : float = 0.0
+var _climb_speed : float = 0.0 # How fast the hill moves you up. Less than 0 is down
 
 var vehicle : RigidBody3D # The one you hold on to. It is null if you don't hold on to any
 var hand_place : Vector3 # Where your hand is on the vehicle
@@ -145,6 +146,10 @@ func get_hit_vehicle() -> RigidBody3D:
 func roll(delta : float):
 	force_raycast_update()
 	var ground = get_collider()
+	if ground != null:
+		_climb_speed = PLAYER.velocity.slide(get_collision_normal()).y
+	else: # You rolled over the end of a ramp, so you fly on in the same direction
+		PLAYER.velocity.y = max(PLAYER.velocity.y, _climb_speed)
 	var is_rough = ground != null and (ground.is_in_group("Grass") or ground.is_in_group("Dirt"))
 	var hill = get_collision_normal().slide(Vector3.UP) * 9.8 # Points downhill. Longer is steeper
 	var velocity = Vector3(PLAYER.velocity.x, 0, PLAYER.velocity.z)

@@ -114,6 +114,7 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var CAMERA := $Neck/Camera3D
 @onready var ANIMATION_PLAYER = $AnimationPlayer
 @onready var PLAYER_ANIMATION = $PlayerAnimation
+@onready var PLAYER_SOUNDS = $PlayerSounds
 @onready var BODY = $Body
 @onready var SKATING = $Skating # The rollerblades
 @onready var CROUCH_SHAPECAST = $ShapeCast3D
@@ -1059,6 +1060,7 @@ func jump(delta : float):
 		_stamina -= JUMP_STAMINA
 		_jump_timer = 0
 		_floor_timer = 0
+		PLAYER_SOUNDS.jump.rpc()
 
 func get_speed() -> float:
 	if _is_breathless:

@@ -5,6 +5,14 @@
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/Police_Opened.tscn" id="police_opened"]
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/Tazer.tscn" id="tazer"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
+[ext_resource type="Script" path="res://Scripts/Monsters/PoliceSounds.gd" id="police_sounds"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/Footsteps.tscn" id="footsteps"]
+[ext_resource type="AudioStream" path="res://Sounds/Police/Grab.wav" id="grab"]
+[ext_resource type="AudioStream" path="res://Sounds/Police/RibsOpen.wav" id="ribs_open"]
+[ext_resource type="AudioStream" path="res://Sounds/Police/PullIn.wav" id="pull_in"]
+[ext_resource type="AudioStream" path="res://Sounds/Police/RibsClose.wav" id="ribs_close"]
+[ext_resource type="AudioStream" path="res://Sounds/Police/KnockedOver.wav" id="knocked_over"]
+[ext_resource type="AudioStream" path="res://Sounds/Police/GetUp.wav" id="get_up"]
 
 [sub_resource type="CapsuleShape3D" id="Shape"]
 radius = 0.2
@@ -43,6 +51,49 @@ visible = false
 
 [node name="MapMarker" parent="." instance=ExtResource("map_marker")]
 is_enemy = true
+
+[node name="PoliceSounds" type="Node3D" parent="."]
+script = ExtResource("police_sounds")
+
+[node name="Footsteps" parent="PoliceSounds" instance=ExtResource("footsteps")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+pitch = 0.8
+
+[node name="Grab" type="AudioStreamPlayer3D" parent="PoliceSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+stream = ExtResource("grab")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="RibsOpen" type="AudioStreamPlayer3D" parent="PoliceSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+stream = ExtResource("ribs_open")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="PullIn" type="AudioStreamPlayer3D" parent="PoliceSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+stream = ExtResource("pull_in")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="RibsClose" type="AudioStreamPlayer3D" parent="PoliceSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+stream = ExtResource("ribs_close")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="KnockedOver" type="AudioStreamPlayer3D" parent="PoliceSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+stream = ExtResource("knocked_over")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="GetUp" type="AudioStreamPlayer3D" parent="PoliceSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+stream = ExtResource("get_up")
+unit_size = 4.0
+max_distance = 60.0
 
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_interval = 0.05

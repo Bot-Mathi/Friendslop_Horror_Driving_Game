@@ -14,6 +14,16 @@
 [ext_resource type="Script" path="res://Scripts/Player/PlayerModel.gd" id="player_model"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Rollerblade.tscn" id="rollerblade"]
 [ext_resource type="Script" path="res://Scripts/Player/Skating.gd" id="skating"]
+[ext_resource type="Script" path="res://Scripts/Player/PlayerSounds.gd" id="player_sounds"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/Footsteps.tscn" id="footsteps"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/Jump.wav" id="jump"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/Land.wav" id="land"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/Hurt1.wav" id="hurt1"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/Hurt2.wav" id="hurt2"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/Hurt3.wav" id="hurt3"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/Hurt4.wav" id="hurt4"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/OutOfBreath.wav" id="out_of_breath"]
+[ext_resource type="AudioStream" path="res://Sounds/Player/Slide.wav" id="slide"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_kp4af"]
 resource_local_to_scene = true
@@ -124,6 +134,14 @@ bg_color = Color(0, 0, 0, 0.5)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_meter_fill"]
 bg_color = Color(1, 1, 1, 1)
 
+[sub_resource type="AudioStreamRandomizer" id="Hurts"]
+random_pitch = 1.08
+streams_count = 4
+stream_0/stream = ExtResource("hurt1")
+stream_1/stream = ExtResource("hurt2")
+stream_2/stream = ExtResource("hurt3")
+stream_3/stream = ExtResource("hurt4")
+
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_player"]
 properties/0/path = NodePath(".:network_position")
 properties/0/spawn = false
@@ -173,6 +191,12 @@ properties/14/replication_mode = 1
 properties/15/path = NodePath("Skating:spot")
 properties/15/spawn = false
 properties/15/replication_mode = 1
+properties/16/path = NodePath(".:_walk_distance")
+properties/16/spawn = false
+properties/16/replication_mode = 1
+properties/17/path = NodePath(".:_is_breathless")
+properties/17/spawn = false
+properties/17/replication_mode = 1
 
 [node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081 groups=["Player"]]
 collision_layer = 4
@@ -264,6 +288,39 @@ script = ExtResource("skating")
 
 [node name="PlayerAnimation" type="Node" parent="."]
 script = ExtResource("player_animation")
+
+[node name="PlayerSounds" type="Node3D" parent="."]
+script = ExtResource("player_sounds")
+
+[node name="Footsteps" parent="PlayerSounds" instance=ExtResource("footsteps")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="Jump" type="AudioStreamPlayer3D" parent="PlayerSounds"]
+stream = ExtResource("jump")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="Land" type="AudioStreamPlayer3D" parent="PlayerSounds"]
+stream = ExtResource("land")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="Hurt" type="AudioStreamPlayer3D" parent="PlayerSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+stream = SubResource("Hurts")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="OutOfBreath" type="AudioStreamPlayer3D" parent="PlayerSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+stream = ExtResource("out_of_breath")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="Slide" type="AudioStreamPlayer3D" parent="PlayerSounds"]
+stream = ExtResource("slide")
+unit_size = 2.0
+max_distance = 40.0
 
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_interval = 0.05

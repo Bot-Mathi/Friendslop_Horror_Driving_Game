@@ -117,6 +117,7 @@ var network_yaw : float
 @onready var OPENED_ANIMATION = $Police_Opened/AnimationPlayer
 @onready var HAT = $Police/Armature/Skeleton3D/Hat
 @onready var TAZER = $Police/Armature/Skeleton3D/Hand/Tazer
+@onready var SOUNDS = $PoliceSounds
 @onready var COLLISION = $CollisionShape3D
 @onready var MAP_MARKER = $MapMarker
 @onready var PLAYERS = police_car.map.get_node("../Players")
@@ -148,6 +149,7 @@ func change_state(new_state : int):
 	_stuck_time = 0.0
 	_is_catching_up = false
 	_look_back_timer = randf_range(4, 8)
+	SOUNDS.change_state(state)
 	COLLISION.disabled = state in [SIT, GET_OUT, GET_IN]
 	MAP_MARKER.visible = not state in [SIT, GET_IN] # The police car has its own marker
 
@@ -555,6 +557,7 @@ func taze_player(player_path : NodePath):
 func catch_player(player_path : NodePath):
 	_victim = get_node(player_path)
 	_victim.get_caught(self)
+	SOUNDS.GRAB.play()
 
 # Where the player hangs. He holds them around the chest, which is 1.24 meters above their feet.
 # In the kill animation, the chest follows a bone called Victim, all the way into his ribcage

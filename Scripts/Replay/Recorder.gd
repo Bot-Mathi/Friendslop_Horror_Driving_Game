@@ -22,6 +22,7 @@ const WAIT_TIME = 0.5 # Your friends' computers are a bit behind. Without this b
 @export_group("What is funny")
 @export var fewest_points : float = 25.0 # Moments with fewer points than this are boring
 @export var big_damage : float = 10.0 # HP lost at once. It gives one point for each HP
+@export var slow_damage_points : float = 5.0 # For each second the doll is on a face, or the Thin One drags someone
 @export var long_airtime : float = 1.0 # Seconds a car has to be in the air
 @export var airtime_points : float = 40.0 # For each second
 @export var long_skater_airtime : float = 0.7 # The same for a player on rollerblades. A normal jump is about 0.5
@@ -29,6 +30,7 @@ const WAIT_TIME = 0.5 # Your friends' computers are a bit behind. Without this b
 @export var crash_points : float = 3.0 # For each m/s the car lost. A skater who holds on to the car gets the same
 @export var knocked_over_points : float = 30.0 # A car hit you, or you hit something on the rollerblades
 @export var thrown_out_points : float = 40.0 # Fell or jumped out of a moving car
+@export var hit_police_points : float = 40.0 # A car knocked a policeman over
 @export var tazed_points : float = 40.0 # Also when you sit in a car
 @export var emp_points : float = 40.0 # The EMP killed the battery while someone sat in the car
 @export var chase_points : float = 5.0 # For each second the police chase a car
@@ -52,6 +54,7 @@ var _waits = {} # Seconds until we look at each player again
 var _airtimes = {} # Seconds each car and skater has been in the air
 var _grips = {} # The car each skater held on to last, and how many seconds ago it was
 var _dead_batteries = {} # If the battery in each car was dead in the last frame
+var _fallen_police = {} # If each policeman lay on the ground in the last frame
 var _doll_places = {} # Where each doll was in the last frame
 
 func _ready():
@@ -74,6 +77,8 @@ func _physics_process(delta: float) -> void:
 			look_at_car(car, delta)
 		for police in get_tree().get_nodes_in_group("Police"):
 			look_at_chase(police, delta)
+		for man in get_tree().get_nodes_in_group("Policeman"):
+			look_at_policeman(man)
 		for doll in get_tree().get_nodes_in_group("Doll"):
 			look_at_doll(doll)
 		finish_moments(delta)
@@ -118,6 +123,8 @@ func get_pose(thing : Node3D) -> Dictionary:
 func look_at_player(player : CharacterBody3D, delta : float):
 	if player.caught_by != null:
 		add_points(player, 0.0) # 0 just keeps filming while the monster has them
+	if (player.doll != null or player.is_dragged) and not player.is_dead:
+		add_points(player, slow_damage_points * delta)
 	_waits[player] = _waits.get(player, 0.0) - delta
 	if _waits[player] > 0:
 		return
@@ -191,6 +198,13 @@ func look_at_chase(police : RigidBody3D, delta : float):
 		return
 	if police.linear_velocity.length() > chase_speed and car.linear_velocity.length() > chase_speed:
 		add_points(car, chase_points * delta)
+
+# Only cars can knock him over
+func look_at_policeman(man : CharacterBody3D):
+	var has_fallen = man.state == man.KNOCKED_OVER
+	if has_fallen and not _fallen_police.get(man, false):
+		add_points(man, hit_police_points)
+	_fallen_police[man] = has_fallen
 
 # When she is on a car, she is inside one of the markers for her poses. She gets a new one each time she moves
 func look_at_doll(doll : RigidBody3D):

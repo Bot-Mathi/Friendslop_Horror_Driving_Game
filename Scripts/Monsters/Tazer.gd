@@ -7,12 +7,15 @@ var _victim : CharacterBody3D # The player at the other end of the wire
 @onready var SPARK = $Spark
 @onready var WIRE = $Wire
 @onready var SOUND = $Sound
+@onready var HIT_SOUND = $HitSound # The electricity goes through the player or the car
 
 func aim():
 	SOUND.play()
 
 func hit(player : CharacterBody3D):
 	_victim = player
+	HIT_SOUND.global_position = player.global_position + Vector3.UP * 0.7
+	HIT_SOUND.play()
 
 func remove_wire():
 	_victim = null

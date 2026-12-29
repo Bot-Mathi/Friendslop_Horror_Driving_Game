@@ -9,6 +9,11 @@ const BUILDING_ROOM = 13.0 # How far there is empty, flat ground to all sides of
 const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters to get back to the normal height
 const YARD_SIZE = Vector2(48, 40) # The flat ground at Don's Place, with 2 meters outside the fence. x is along the road
 const YARD_ROOM = 23.0 # From the edge of the road to the middle of the yard
+const JUMP_ASPHALT = 30.0 # Meters of asphalt from the road to the ramp
+const JUMP_ANGLE = 0.35 # How much the asphalt turns away from the road. 0.35 is 20 degrees
+const RAMP_LENGTH = 7.0 # How long the model of the ramp is
+const LANDING_LENGTH = 50.0 # Nothing stands in the way this many meters after the ramp
+const LANDING_WIDTH = 6.0 # The dirt gets a bit wider than this, and the trees stand outside it
 
 @export var map_seed : int = 0 # 0 uses the random number from the host. The same number always gives the same map
 @export_range(400, 1000) var map_width : float = 500.0
@@ -27,6 +32,10 @@ const YARD_ROOM = 23.0 # From the edge of the road to the middle of the yard
 @export_group("Trails")
 @export_range(0, 40) var trail_count : int = 12
 @export_range(2, 8) var trail_width : float = 4.0
+
+@export_group("Jumps")
+@export var ramp : PackedScene
+@export_range(0, 12) var jump_count : int = 4 # There can be fewer, if the forest has no room for all of them
 
 @export_group("Buildings")
 @export var garage : Node3D # Don's Place, with the garage, the shop and the fence around it
@@ -65,6 +74,7 @@ var _points_z : int
 var _heights : PackedFloat32Array
 var _road_distances : PackedFloat32Array # How far it is to the middle of the nearest road
 var _trail_distances : PackedFloat32Array # The same for the dirt trails
+var _jump_distances : PackedFloat32Array # The same for the jumps, all the way from the road to the end of the landing
 var _road_points : Array[Vector2] # Points along the middle of all the roads, 1 meter apart
 
 # The places where roads meet. They have no order, so no place is the start or the end
@@ -79,6 +89,7 @@ var _start_point : int
 var _start_side : int
 var _building_points : Array[int] # The first one is Don's Place, and the rest are gas stations
 var _building_positions : Array[Vector2]
+var _jumps = [] # Where each jump leaves the road, and the direction it goes in
 var _parked_cars = [] # The position and the angle of each parked car
 
 func _ready():
@@ -97,11 +108,13 @@ func _ready():
 	make_roads()
 	choose_start()
 	choose_building_places()
+	choose_jumps()
 	make_trails()
 	choose_car_places()
 	make_heights()
 	make_ground()
 	place_rubble()
+	place_ramps()
 	plant_trees()
 	plant_bushes()
 	place_player_vehicles()
@@ -325,6 +338,52 @@ func get_space(point : int, room : float = BUILDING_ROOM) -> float:
 		space = min(space, get_distance_to_building(i, pos))
 	return space
 
+# A jump is a strip of asphalt that leaves the road, a ramp at the end of it, and a long, empty landing in the forest
+func choose_jumps():
+	_jump_distances.resize(_points_x * _points_z)
+	_jump_distances.fill(hill_distance)
+	for i in 3000: # Many of the random places don't fit, so try a lot of times
+		if _jumps.size() == jump_count:
+			break
+		var road = road_lines.pick_random()
+		if randf() < 0.5: # Some of the jumps are for the cars that drive the other way
+			road = get_reversed(road)
+		var point = randi_range(0, road.size() - 2)
+		var direction = road[point].direction_to(road[point + 1]).rotated(JUMP_ANGLE * [-1, 1].pick_random())
+		if is_jump_free(road[point], direction):
+			add_jump(road[point], direction)
+
+# There can't be a building, the cliff or another jump in the way, and you never land on a road
+func is_jump_free(start : Vector2, direction : Vector2) -> bool:
+	for meter in range(0, JUMP_ASPHALT + RAMP_LENGTH + LANDING_LENGTH, 2):
+		var pos = start + direction * meter
+		var to_side = direction.orthogonal() * LANDING_WIDTH
+		if not is_inside(pos + to_side) or not is_inside(pos - to_side):
+			return false
+		var i = get_index_near(pos)
+		if _trail_distances[i] < 15:
+			return false
+		if meter >= JUMP_ASPHALT and _road_distances[i] < road_width / 2 + LANDING_WIDTH:
+			return false
+	# The ramp can't lean much to the side, because then you land in the trees
+	var foot = start + direction * JUMP_ASPHALT
+	var side = direction.orthogonal() * 5
+	if abs(get_big_hill(foot + side) - get_big_hill(foot - side)) > 1.0:
+		return false
+	# You land downhill. If you drive up a hill, the ramp doesn't make you fly
+	return get_big_hill(foot + direction * (RAMP_LENGTH + LANDING_LENGTH)) < get_big_hill(foot)
+
+# The asphalt counts as a road, and all of the jump counts as a trail, so nothing else is placed on it
+func add_jump(start : Vector2, direction : Vector2):
+	_jumps.append([start, direction])
+	for meter in range(0, JUMP_ASPHALT + RAMP_LENGTH + LANDING_LENGTH, 2):
+		var pos = start + direction * meter
+		update_distances(_jump_distances, pos)
+		if meter < JUMP_ASPHALT + RAMP_LENGTH:
+			update_distances(_road_distances, pos)
+		for side in [-0.5, 0, 0.5]:
+			update_distances(_trail_distances, pos + direction.orthogonal() * side * LANDING_WIDTH)
+
 # Trails go from one random place on the roads to another, through the forest
 func make_trails():
 	var trails_made = 0
@@ -436,8 +495,8 @@ func make_heights():
 		for x in _points_x:
 			var i = get_index_at(x, z)
 			var pos = get_ground_position(x, z)
-			# The road only has soft slopes. The hills get higher when you get away from the road
-			var hill_amount = smoothstep(road_width / 2 + 1, hill_distance, _road_distances[i])
+			# The roads and the jumps only have soft slopes. The hills get higher when you get away from them
+			var hill_amount = smoothstep(road_width / 2 + 1, hill_distance, min(_road_distances[i], _jump_distances[i]))
 			_heights[i] = get_big_hill(pos)
 			_heights[i] += hill_noise.get_noise_2dv(pos) * hill_height * hill_amount
 			# The ground is completely flat at a building, and slowly gets its normal height around it
@@ -577,6 +636,15 @@ func place_rubble():
 			square_rubble.multimesh.set_instance_transform(i, stones[square][i])
 		square_rubble.visibility_range_end = tree_view_distance + SQUARE_CELLS * CELL_SIZE * 0.7 # It is measured from the middle of the square
 		add_child(square_rubble)
+
+# The ramp stands at the end of the asphalt, and leans with the slope
+func place_ramps():
+	for jump in _jumps:
+		var foot = get_ground_transform(jump[0] + jump[1] * JUMP_ASPHALT, 0)
+		var end = get_ground_point(jump[0] + jump[1] * (JUMP_ASPHALT + RAMP_LENGTH))
+		var new_ramp = ramp.instantiate()
+		new_ramp.transform = Transform3D(Basis.looking_at(end - foot.origin, foot.basis.y), foot.origin)
+		add_child(new_ramp)
 
 func plant_trees():
 	# Each tree gets its own square of cells. It never stands in the last cell,

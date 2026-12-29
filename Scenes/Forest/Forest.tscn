@@ -22,6 +22,7 @@
 [ext_resource type="PackedScene" uid="uid://ch20qcse6hrou" path="res://Models/HighPoly/Foliage/Grass_Tall.glb" id="grass_tall"]
 [ext_resource type="Material" uid="uid://dkx5n26g8ic8t" path="res://Models/HighPoly/Ground/Ground.tres" id="GroundMaterial"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Key.tscn" id="key"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Ramp.tscn" id="ramp"]
 [ext_resource type="BoxMesh" uid="uid://0kwjpgsitfdp" path="res://Models/HighPoly/Ground/RoadLine.tres" id="LineMesh"]
 [ext_resource type="PackedScene" uid="uid://ctfrxtmjwheur" path="res://Models/HighPoly/Props/Log.glb" id="log"]
 [ext_resource type="Script" uid="uid://divst3x0vmums" path="res://Scripts/Forest/MapGeneration.gd" id="map"]
@@ -138,6 +139,7 @@ road_noise = SubResource("RoadNoise")
 rubble = NodePath("Rubble")
 trail_count = 40
 trail_width = 5.0
+ramp = ExtResource("ramp")
 garage = NodePath("../Garage")
 gas_stations = Array[PackedScene]([ExtResource("gas_moldy"), ExtResource("gas_burnt"), ExtResource("gas_wooden")])
 parked_vehicles = Array[PackedScene]([ExtResource("car"), ExtResource("vespa")])
