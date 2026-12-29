@@ -8,7 +8,7 @@ extends "res://Scripts/Car/car.gd"
 # They give up after 30 seconds, when they crash, or if you turn everything off.
 # While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
 # When no player is close enough to see them, they are put back in the car, so they never get stuck somewhere.
-# If it is stolen, they are put next to each other on the road instead.
+# If it is stolen, they are put next to each other on the road instead. If the car gets stuck, it is moved to the road.
 # Only the host decides what the police do. Without a map there is no police, so the car is free to drive
 
 const Policeman = preload("res://Scripts/Monsters/Policeman.gd")
@@ -26,6 +26,7 @@ const POLICE = -1 # The driver and passenger when the policemen sit there. Playe
 @export var lane : float = 1.6 # How far to the right of the middle of the road it drives
 @export var foot_view : float = 20.0 # On foot, they inspect every car that stands still and is closer than this
 @export var look_ahead : float = 7.0 # It steers towards a point on the road this many meters in front of it
+@export var give_up_time : float = 20.0 # If it hasn't moved 5 meters after this many seconds, it is moved to the road
 @export var sight_range : float = 80.0 # The fog hides everything further away than this
 
 @export_group("Chase")
@@ -49,6 +50,8 @@ var _inspected = [] # The cars they have been at since it was stolen
 var _wait_timer : float = 0.0
 var _stuck_time : float = 0.0 # Seconds it has tried to drive without moving
 var _reverse_time : float = 0.0 # Seconds left of driving backwards
+var _still_position : Vector3 # Where it was the last time it had moved 5 meters
+var _give_up_timer : float = 0.0 # Seconds since then
 var _car_room : float = 4.0 # How far to the side of other cars it drives. It grows each time it gets stuck
 var _road_distance : float = 0.0 # How far it is from the middle of the road
 
@@ -177,11 +180,16 @@ func walk_on():
 
 # Every player is too far away to see them
 func is_out_of_sight(nodes : Array) -> bool:
-	for player in map.get_node("../Players").get_children():
-		for node in nodes:
-			if player is CharacterBody3D and player.global_position.distance_to(node.global_position) < sight_range:
-				return false
+	for node in nodes:
+		if can_be_seen(node.global_position):
+			return false
 	return true
+
+func can_be_seen(place : Vector3) -> bool:
+	for player in map.get_node("../Players").get_children():
+		if player is CharacterBody3D and player.global_position.distance_to(place) < sight_range:
+			return true
+	return false
 
 func look_for_cars():
 	if _suspect != null:
@@ -386,6 +394,7 @@ func get_input():
 		return
 	if handbrake_locked:
 		lock_handbrake.rpc(false)
+	check_if_stuck()
 
 	find_next_point(self, look_ahead)
 	var goal = to_local(get_road_goal())
@@ -475,6 +484,37 @@ func get_road_goal() -> Vector3:
 			side = car_side - _car_room if car_side > 0 else car_side + _car_room
 	var goal = _road[_point] + right * side
 	return Vector3(goal.x, global_position.y, goal.y)
+
+# This only runs while it tries to drive, so it can stand still for as long as it wants
+func check_if_stuck():
+	_give_up_timer += get_physics_process_delta_time()
+	if global_position.distance_to(_still_position) > 5:
+		_still_position = global_position
+		_give_up_timer = 0.0
+	elif _give_up_timer > give_up_time and chased == null and not can_be_seen(global_position):
+		_give_up_timer = 0.0
+		move_to_road()
+
+# The closest place further along the road, without other cars and where no player can see it
+func move_to_road():
+	find_road(self)
+	var start = _point
+	for i in _road.size() - 1:
+		_point = (start + i) % (_road.size() - 1) # After the end of the road, it looks from the beginning
+		var place = map.get_ground_point(get_flat_goal(lane))
+		if is_place_free(place) and not can_be_seen(place):
+			_point += 1
+			var front = map.get_ground_point(get_flat_goal(lane))
+			global_transform = Transform3D(Basis.looking_at(front - place), place + Vector3.UP * 0.5)
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			return
+
+func is_place_free(place : Vector3) -> bool:
+	for car in get_tree().get_nodes_in_group("Car"):
+		if car != self and car.global_position.distance_to(place) < 10:
+			return false
+	return true
 
 # To turn around on the narrow road, it drives back and forth between the edges.
 # It also drives backwards for a while if something is in the way.

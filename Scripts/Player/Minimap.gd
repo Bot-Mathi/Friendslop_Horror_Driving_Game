@@ -13,7 +13,6 @@ const OUTSIDE_COLOR = Color(0.1, 0.1, 0.1) # Outside the forest
 const CONE_POINTS = 12 # How many points the round end of a view cone has
 
 @export var meters_shown : float = 140.0 # How much of the world fits on the map. Higher is more zoomed out
-@export var show_enemies : bool = true # Shows the enemies and what they can see. Turn it off when the game is done
 @export var player_color : Color = Color(0.26, 0.52, 0.96)
 @export var friend_color : Color = Color(0.75, 0.35, 0.95)
 @export var car_color : Color = Color(1.0, 0.6, 0.1)
@@ -67,12 +66,14 @@ func _draw():
 	draw_picture()
 
 	for car in get_tree().get_nodes_in_group("Car"):
-		# A car with a player in it is already shown as an arrow. The policemen have the id -1
+		if car.driver == -1 and not Network.show_monsters: # The policemen have the id -1
+			continue
+		# A car with a player in it is already shown as an arrow
 		if car.driver <= 0 and car.passenger <= 0:
 			draw_car(car)
 
 	for marker in get_tree().get_nodes_in_group("MapMarker"):
-		if marker.visible and (show_enemies or not marker.is_enemy):
+		if marker.visible and (Network.show_monsters or not marker.is_enemy):
 			draw_marker(marker)
 
 	for friend in PLAYER.get_parent().get_children():

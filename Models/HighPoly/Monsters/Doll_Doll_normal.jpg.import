@@ -3,24 +3,25 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ppowvkpcttc0"
-path.s3tc="res://.godot/imported/Doll_Doll_normal.jpg-8fd919477e13ce223c0dec46aa6132cb.s3tc.ctex"
+path.etc2="res://.godot/imported/Doll_Doll_normal.jpg-8fd919477e13ce223c0dec46aa6132cb.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "c346c7bf421fd56c139ea11fc07e29b3"
+"md5": "9503fc3947cb7f09ecb5231216cc9adc"
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Monsters/Doll_Doll_normal.jpg"
-dest_files=["res://.godot/imported/Doll_Doll_normal.jpg-8fd919477e13ce223c0dec46aa6132cb.s3tc.ctex"]
+dest_files=["res://.godot/imported/Doll_Doll_normal.jpg-8fd919477e13ce223c0dec46aa6132cb.etc2.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -29,6 +30,8 @@ compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=1
 roughness/src_normal="res://Models/HighPoly/Monsters/Doll_Doll_normal.jpg"
 process/channel_remap/red=0

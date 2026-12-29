@@ -3,24 +3,25 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwp4nud47ejap"
-path.s3tc="res://.godot/imported/Doll_Doll_diffuse.jpg-951661537f868355724f8818784a021f.s3tc.ctex"
+path.etc2="res://.godot/imported/Doll_Doll_diffuse.jpg-951661537f868355724f8818784a021f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "89f361adb1ccbf22fe58d3f943825ba2"
+"md5": "0db0cc8e5a957c2f29992bff6807cde0"
 }
 
 [deps]
 
 source_file="res://Models/HighPoly/Monsters/Doll_Doll_diffuse.jpg"
-dest_files=["res://.godot/imported/Doll_Doll_diffuse.jpg-951661537f868355724f8818784a021f.s3tc.ctex"]
+dest_files=["res://.godot/imported/Doll_Doll_diffuse.jpg-951661537f868355724f8818784a021f.etc2.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -29,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

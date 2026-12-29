@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://cw735aynu8yq6" path="res://Scenes/Car/Car.tscn" id="car"]
 [ext_resource type="PackedScene" uid="uid://c32u3abdtg02u" path="res://Models/HighPoly/Trees/Pine_Crooked.glb" id="crooked"]
 [ext_resource type="PackedScene" uid="uid://j7qy0w686qrd" path="res://Models/HighPoly/Trees/Pine_Dead.glb" id="dead"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/Doll.tscn" id="doll"]
 [ext_resource type="PackedScene" path="res://Scenes/Props/Fence.tscn" id="fence"]
 [ext_resource type="PackedScene" uid="uid://dclvyhykdafql" path="res://Models/HighPoly/Foliage/Fern.glb" id="fern"]
 [ext_resource type="Script" uid="uid://ckyf7mecpmxpf" path="res://Scripts/Forest/Foliage.gd" id="foliage"]
@@ -25,8 +26,11 @@
 [ext_resource type="Script" uid="uid://divst3x0vmums" path="res://Scripts/Forest/MapGeneration.gd" id="map"]
 [ext_resource type="PackedScene" uid="uid://dcpj3ws2v40mt" path="res://Models/HighPoly/Foliage/Mushrooms.glb" id="mushrooms"]
 [ext_resource type="PackedScene" uid="uid://dap7p8f2rvbqo" path="res://Models/HighPoly/Trees/Pine_Old.glb" id="old"]
+[ext_resource type="Script" uid="uid://b87kytikoojmk" path="res://Scripts/Forest/PlaceDolls.gd" id="place_dolls"]
+[ext_resource type="Script" path="res://Scripts/Forest/PlacePoliceCars.gd" id="place_police_cars"]
 [ext_resource type="Script" uid="uid://dgift0rh8wrmn" path="res://Scripts/Forest/PlaceProps.gd" id="place_props"]
 [ext_resource type="Script" uid="uid://b0y7l1mdqcme" path="res://Scripts/Forest/PlaceStreetlights.gd" id="place_streetlights"]
+[ext_resource type="Script" uid="uid://ctcxnxiag3uc0" path="res://Scripts/Forest/PlaceThinOnes.gd" id="place_thin_ones"]
 [ext_resource type="PackedScene" uid="uid://cepsfo8qo438x" path="res://Scenes/Player/Player.tscn" id="player"]
 [ext_resource type="Script" uid="uid://cq346ofjhwsqj" path="res://Scripts/Multiplayer/Players.gd" id="players"]
 [ext_resource type="Script" uid="uid://ckmumr2c6s820" path="res://Scripts/Forest/RoadLines.gd" id="road_lines"]
@@ -41,10 +45,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/Props/Streetlight_Wood.tscn" id="streetlight_wood"]
 [ext_resource type="PackedScene" uid="uid://c6j5rvfnr05mp" path="res://Models/HighPoly/Props/Stump.glb" id="stump"]
 [ext_resource type="PackedScene" uid="uid://d3e0fbphveejm" path="res://Models/HighPoly/Trees/Pine_Tall.glb" id="tall"]
-[ext_resource type="Script" path="res://Scripts/Forest/PlaceThinOnes.gd" id="place_thin_ones"]
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/ThinOne.tscn" id="thin_one"]
-[ext_resource type="Script" path="res://Scripts/Forest/PlaceDolls.gd" id="place_dolls"]
-[ext_resource type="PackedScene" path="res://Scenes/Monsters/Doll.tscn" id="doll"]
 [ext_resource type="PackedScene" uid="uid://bj0qckk0tbov3" path="res://Models/HighPoly/Trees/Pine_Twisted.glb" id="twisted"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Vespa.tscn" id="vespa"]
 [ext_resource type="PackedScene" uid="uid://dq2bxvlsl51o7" path="res://Models/HighPoly/Trees/Pine_Young.glb" id="young"]
@@ -126,11 +127,10 @@ directional_shadow_max_distance = 60.0
 
 [node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage")]
 script = ExtResource("map")
-map_length = 750.0
+map_length = 400.0
 road_width = 7.0
 road_spacing = 90.0
 road_loops = 0.3
-parking_spots = 8
 road_noise = SubResource("RoadNoise")
 rubble = NodePath("Rubble")
 trail_count = 40
@@ -146,7 +146,6 @@ hill_noise = SubResource("HillNoise")
 mud_noise = SubResource("MudNoise")
 cliff_noise = SubResource("CliffNoise")
 ground_material = ExtResource("GroundMaterial")
-police_car = ExtResource("8_8esar")
 
 [node name="Rubble" type="MultiMeshInstance3D" parent="Map" unique_id=2047595838]
 cast_shadow = 0
@@ -213,15 +212,25 @@ amount_on_mud = 0.8
 
 [node name="Ambience" parent="." unique_id=882441815 instance=ExtResource("ambience")]
 
-[node name="ThinOnes" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+[node name="PoliceCars" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("place_police_cars")
+map = NodePath("../Map")
+monster = ExtResource("8_8esar")
+most = 3
+minutes_between = 10.0
+
+[node name="ThinOnes" type="Node3D" parent="." unique_id=131872350 node_paths=PackedStringArray("map")]
 script = ExtResource("place_thin_ones")
 map = NodePath("../Map")
-thin_one = ExtResource("thin_one")
+monster = ExtResource("thin_one")
+most = 6
 
-[node name="Dolls" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+[node name="Dolls" type="Node3D" parent="." unique_id=441500837 node_paths=PackedStringArray("map")]
 script = ExtResource("place_dolls")
 map = NodePath("../Map")
-doll = ExtResource("doll")
+monster = ExtResource("doll")
+most = 4
+minutes_between = 8.0
 
 [node name="Players" type="Node3D" parent="." unique_id=172935637 node_paths=PackedStringArray("map")]
 script = ExtResource("players")

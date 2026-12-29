@@ -1,35 +1,13 @@
-extends Node3D
+extends "res://Scripts/Forest/PlaceMonsters.gd"
 
-# Places the Thin Ones between the trees. This node has to be below the Map node.
-# They also ask it where the forest, the garage and the closest road are
+# The Thin Ones begin between the trees. They also ask this node where the forest, the garage and the closest road are.
+# They never go closer to Don's garage than garage_distance, and don't hunt you there
 
-@export var map : Node3D
-@export var thin_one : PackedScene
-@export_range(0, 10) var fewest_thin_ones : int = 1 # The seed chooses a random amount between these two
-@export_range(0, 10) var most_thin_ones : int = 5
-@export var garage_distance : float = 80.0 # They never go closer to Don's garage than this, and don't hunt you there
-@export var start_distance : float = 90.0 # The same for where the players start
 @export var tree_room : float = 1.5 # Meters to the nearest tree
-
-func _ready():
-	for i in randi_range(fewest_thin_ones, most_thin_ones):
-		var new_thin_one = thin_one.instantiate()
-		new_thin_one.name = "ThinOne" + str(i + 1) # It has to have the same name for everyone
-		new_thin_one.position = map.get_ground_point(get_random_place())
-		new_thin_one.rotation.y = randf_range(0, TAU)
-		add_child(new_thin_one)
-
-func get_random_place() -> Vector2:
-	var start = map.get_player_start(0)
-	while true:
-		var pos = Vector2(randf_range(-0.5, 0.5) * map.map_width, randf_range(-0.5, 0.5) * map.map_length)
-		if is_free(pos) and pos.distance_to(Vector2(start.x, start.z)) > start_distance:
-			return pos
-	return Vector2.ZERO # It never gets here, but Godot wants it
 
 # Is this a place in the forest where he can stand?
 func is_free(pos : Vector2) -> bool:
-	if not map.is_inside(pos) or is_near_garage(Vector3(pos.x, 0, pos.y)):
+	if not super(pos):
 		return false
 	var i = map.get_index_near(pos)
 	if map._road_distances[i] < map.road_width / 2 + 4 or map._trail_distances[i] < map.trail_width / 2 + 1:

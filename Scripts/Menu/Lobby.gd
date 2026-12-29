@@ -8,6 +8,7 @@ const COLOR_BUTTON = preload("res://Scenes/Menu/ColorButton.tscn")
 
 @onready var SPOTS = $Spots.get_children() # The closest one is first
 @onready var INFO_TEXT = $UserInterface/InfoText
+@onready var MONSTER_CHECK_BOX = $UserInterface/MonsterCheckBox
 @onready var LEFT_BUTTON = $UserInterface/Paper/LeftButton
 @onready var RIGHT_BUTTON = $UserInterface/Paper/RightButton
 @onready var VEHICLE_NAME = $UserInterface/Paper/VehicleName
@@ -23,6 +24,7 @@ func _ready():
 		button.pressed.connect(choose_color.bind(i))
 		COLORS.add_child(button)
 
+	MONSTER_CHECK_BOX.button_pressed = Network.show_monsters
 	Network.choices_changed.connect(show_players)
 	multiplayer.peer_connected.connect(show_players)
 	multiplayer.peer_disconnected.connect(show_players)
@@ -105,6 +107,10 @@ func change_vehicle(step : int):
 
 func choose_color(color : int):
 	Network.choose(get_my_choice()[0], color, false)
+
+# Only changes your own map, so the others can still see the monsters on theirs
+func _on_monster_check_box_toggled(is_on : bool):
+	Network.show_monsters = is_on
 
 func _on_ready_button_pressed():
 	if multiplayer.is_server():

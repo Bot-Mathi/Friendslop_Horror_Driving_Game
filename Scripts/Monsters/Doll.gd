@@ -5,16 +5,17 @@ extends "res://Scripts/Car/Part.gd"
 # 2: ON_CAR. She holds on to the car, and moves one pose closer to the driver each time nobody looks at her.
 #    If nobody sits in the car, she stays in the same pose until someone does
 # 3: WAIT. She hangs down from the roof, and waits for someone to sit in the car
-# 4: PEEK. Someone sits there, and now it is too late to pull her off. She giggles, waits, and jumps on their face
-# 5: ON_FACE. She blocks the view and suffocates them. Only a friend or a crash can remove her
-# 6: CARRIED. Someone has her in their hands
-# 7: IN_TRUNK. She crawls out after someone has sat in the car for a while, and then she is almost at the driver already
-# 8: FLY. Someone dropped her, or a crash threw her off. When she lies still, it all starts again
+# 4: PEEK. Someone sits there, and now you can't pull her off. She giggles, waits, and jumps. If they get out, she waits again
+# 5: JUMP. She flies through the windshield. If they get out right now, she misses and falls off the car
+# 6: ON_FACE. She blocks the view and suffocates them. Only a friend or a crash can remove her
+# 7: CARRIED. Someone has her in their hands
+# 8: IN_TRUNK. She crawls out after someone has sat in the car for a while, and then she is almost at the driver already
+# 9: FLY. Someone dropped her, or a crash threw her off. When she lies still, it all starts again
 # She can never die. The host decides everything, and the functions with @rpc tell the others.
 # The poses are the markers under DollPoses in Car.tscn, PoliceCar.tscn and Vespa.tscn. Each child of DollPoses is one way
 # to the driver, and she plays the animation with the same name as the marker. You can move the markers around in the editor
 
-enum {CRAWL, ON_CAR, WAIT, PEEK, ON_FACE, CARRIED, IN_TRUNK, FLY}
+enum {CRAWL, ON_CAR, WAIT, PEEK, JUMP, ON_FACE, CARRIED, IN_TRUNK, FLY}
 
 # The text next to her on the minimap
 const TEXTS = {
@@ -22,14 +23,18 @@ const TEXTS = {
 	ON_CAR: "2: On a car",
 	WAIT: "3: Waiting for a driver",
 	PEEK: "4: Jumps in a moment",
-	ON_FACE: "5: On a face",
-	CARRIED: "6: Carried",
-	IN_TRUNK: "7: In a trunk",
-	FLY: "8: Flying",
+	JUMP: "5: Jumping",
+	ON_FACE: "6: On a face",
+	CARRIED: "7: Carried",
+	IN_TRUNK: "8: In a trunk",
+	FLY: "9: Flying",
 }
 
 const HALF_HEIGHT = 0.33 # This node is in the middle of her, and the markers are at her feet
 const FACE_PLACE = Vector3(0, -0.14, -0.3) # In front of the eyes of the player
+const LEAP_TIME = 0.3 # The jump: First she pulls herself back, and after this many seconds she lets go of the car
+const JUMP_TIME = 0.7 # And now she is on the face. The animations Peek_Jump and Cling_Jump are just as long
+const MISS_SPEED = Vector3(0, 4, 5) # Where she flies if she misses, seen from the car: Up and backwards
 const CHECK_TIME = 0.1 # Seconds between each time she checks if someone looks at her
 const SEND_TIME = 0.2 # Seconds between each time the host tells the others where she crawls
 const VIEW_DISTANCE = 40.0 # Further away, it is too dark to see her
@@ -42,11 +47,10 @@ const VIEW_SIZE = Vector2(1.4, 0.8) # How much of the world fits on a screen, on
 @export var shortest_wait : float = 7.0 # If nobody looks at her, she still moves after 7 to 10 seconds
 @export var longest_wait : float = 10.0
 @export var peek_time : float = 7.5 # Seconds from she giggles until she jumps on your face
-@export var jump_distance : float = 5.0 # If you get further away than this before she jumps, you are safe
 @export var damage : float = 5.0 # HP the player loses each second she is on their face
 @export var shake_off_speed : float = 5.5 # A crash has to be faster than this to throw her off (20 km/h)
 
-var map : Node3D # PlaceDolls.gd sets this
+var map : Node3D # PlaceMonsters.gd sets this
 var state : int = CRAWL
 var _time : float = 0.0 # Seconds since she changed state or pose
 var _wait : float = 0.0 # Seconds until she moves, even if nobody has looked at her
@@ -74,7 +78,10 @@ func _ready():
 	collision_mask = 0 # Otherwise she is like a wall for the cars
 	change_state(CRAWL, "Crawling")
 	set_physics_process(false) # She waits until everyone is here
-	Network.everyone_loaded.connect(set_physics_process.bind(true))
+	Network.everyone_loaded.connect(start)
+
+func start():
+	set_physics_process(true)
 
 # The parts on the ground glow, but she is harder to find
 func add_outlines():
@@ -87,10 +94,10 @@ func change_state(new_state : int, animation : String):
 	_was_watched = false
 	MAP_MARKER.text = TEXTS[state]
 	ANIMATION.play(animation)
-	if _car != null and not state in [ON_CAR, WAIT, PEEK]:
+	if _car != null and not state in [ON_CAR, WAIT, PEEK, JUMP]:
 		_car.get_node("Damage").crash.disconnect(shake_off)
 		_car = null
-	if _victim != null and not state in [PEEK, ON_FACE]:
+	if _victim != null and not state in [PEEK, JUMP, ON_FACE]:
 		_victim.doll = null
 		_victim = null
 
@@ -106,6 +113,8 @@ func _physics_process(delta: float) -> void:
 
 	if state == CRAWL:
 		crawl(delta)
+	if state == JUMP and _victim != null:
+		fly_to_face()
 	if state == ON_FACE and _victim != null:
 		_victim.take_damage(damage * delta)
 	if multiplayer.is_server():
@@ -137,11 +146,15 @@ func act():
 			if person != null:
 				peek.rpc(person.get_path())
 		PEEK:
-			if _time > peek_time:
-				if can_jump_on(_victim) and global_position.distance_to(_victim.global_position) < jump_distance:
-					jump_on_face.rpc(_victim.get_path())
-				else: # They got away, so she waits for the next one
-					climb_on.rpc(_car.get_path(), _way, _pose)
+			if not can_jump_on(_victim): # They got out, so she waits for the next one
+				climb_on.rpc(_car.get_path(), _way, _pose)
+			elif _time > peek_time:
+				jump.rpc()
+		JUMP:
+			if not can_jump_on(_victim):
+				fly_off.rpc(_car.linear_velocity + _car.global_basis * MISS_SPEED)
+			elif _time > JUMP_TIME:
+				jump_on_face.rpc(_victim.get_path())
 		CARRIED:
 			if _time > _wait:
 				giggle.rpc()
@@ -180,6 +193,12 @@ func peek(player_path : NodePath):
 	_victim = get_node(player_path)
 	GIGGLE.play()
 
+# From the last pose to the face. Peek and Cling have their own animation for it
+@rpc("any_peer", "call_local")
+func jump():
+	change_state(JUMP, ANIMATION.assigned_animation + "_Jump")
+	GIGGLE.play()
+
 @rpc("any_peer", "call_local")
 func jump_on_face(player_path : NodePath):
 	change_state(ON_FACE, "Face")
@@ -188,7 +207,6 @@ func jump_on_face(player_path : NodePath):
 	hold_on_to(_victim.CAMERA, FACE_PLACE)
 	rotation.y = PI # She looks at them
 	SHAPE.disabled = _victim.is_multiplayer_authority() # You can't pull her off your own face
-	GIGGLE.play()
 
 # A crash or a friend throws her away. She flies further than the people in the car
 @rpc("any_peer", "call_local")
@@ -226,6 +244,14 @@ func hold_on_to(node : Node3D, place : Vector3):
 	reparent(node)
 	transform = Transform3D(Basis(), place)
 	reset_physics_interpolation()
+
+# The way from the marker to the face, while the animation plays. The car and the head can move at the same time
+func fly_to_face():
+	var marker = get_parent()
+	var start = marker.global_transform.translated_local(Vector3.UP * HALF_HEIGHT)
+	var face = _victim.CAMERA.global_transform * Transform3D(Basis(Vector3.UP, marker.rotation.y), FACE_PLACE)
+	var flown = clamp((_time - LEAP_TIME) / (JUMP_TIME - LEAP_TIME), 0.0, 1.0)
+	global_transform = start.interpolate_with(face, flown)
 
 # The car she holds on to calls this when it crashes. If she is on a face, the player does it
 func shake_off(crash_speed : float):
@@ -285,8 +311,9 @@ func get_person() -> CharacterBody3D:
 			return player
 	return null
 
+# Only someone who sits in the car she is on
 func can_jump_on(player : CharacterBody3D) -> bool:
-	return player != null and not player.is_dead and player.caught_by == null and player.doll == null
+	return player != null and player.driving and player.car == _car and not player.is_dead and player.caught_by == null and player.doll == null
 
 # ---- Crawling ----
 

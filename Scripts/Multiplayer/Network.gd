@@ -13,9 +13,12 @@ const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
 
 const PORT = 7777 # The "door" on the host's computer that the others connect through
 const MAX_PLAYERS = 8
+const SEARCH_PORT = 7778 # Here the host hears the players on the same network who look for a game
+const SEARCH_TEXT = "Driving Horror" # What they send, so the host knows that it comes from this game
 
 var map_seed : int = randi() # The host sends this to everyone, so they all make the same map
 var maps_were_different : bool = false # The lobby tells you why you came back
+var show_monsters : bool = true # The checkbox in the lobby. Shows the monsters on your own map, for debugging
 
 # What each player chose in the lobby: The number of the vehicle, the number of the color, and if they are ready.
 # The numbers are places in the lists in VehicleChoices.gd
@@ -23,11 +26,17 @@ var choices = {1: [0, 0, false]}
 
 var _map_checks = {} # The map check from each player that is done making the map. Only the host uses this
 
+var _searches = PacketPeerUDP.new() # The messages from players who look for a game. Only the host uses this
+var _game_number : int # Tells this game apart from the others on the network
+
 func _ready():
 	multiplayer.peer_connected.connect(send_choice)
 	multiplayer.peer_disconnected.connect(player_left)
 	multiplayer.connected_to_server.connect(open_lobby)
 	multiplayer.server_disconnected.connect(leave_game) # The host closed the game
+
+func _process(_delta: float) -> void:
+	answer_searches()
 
 # These two return OK (which is 0) if it worked
 func host_game() -> Error:
@@ -35,6 +44,8 @@ func host_game() -> Error:
 	var error = peer.create_server(PORT, MAX_PLAYERS - 1) # The host is a player too
 	if error == OK:
 		multiplayer.multiplayer_peer = peer
+		_searches.bind(SEARCH_PORT)
+		_game_number = randi()
 		open_lobby()
 	return error
 
@@ -52,6 +63,7 @@ func leave_game():
 	_map_checks.clear()
 	choices.clear()
 	maps_were_different = false
+	_searches.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	get_tree().change_scene_to_file("res://Scenes/Menu/Menu.tscn")
 
@@ -64,6 +76,19 @@ func get_players() -> Array:
 
 func player_left(_id : int):
 	check_loaded() # Maybe they were the last one we waited for
+
+# ---- Games on the same network ----
+
+# The menu sends SEARCH_TEXT to everyone on the network (Menu.gd), and every host answers with what the menu shows.
+# A game that is full or has started doesn't answer, because you can't join it
+func answer_searches():
+	while _searches.get_available_packet_count() > 0:
+		var text = _searches.get_packet().get_string_from_utf8()
+		var player_count = get_players().size()
+		if text != SEARCH_TEXT or player_count == MAX_PLAYERS or multiplayer.multiplayer_peer.refuse_new_connections:
+			continue
+		_searches.set_dest_address(_searches.get_packet_ip(), _searches.get_packet_port())
+		_searches.put_var([_game_number, OS.get_environment("USERNAME"), player_count])
 
 # ---- The lobby ----
 

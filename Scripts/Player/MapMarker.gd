@@ -5,7 +5,7 @@ extends Node3D
 # Turn on is_enemy for monsters. Look at the top of _ready in Policeman.gd to see how he tells it how far he can see
 
 @export var color : Color = Color.RED
-@export var is_enemy : bool = false # Enemies are only on the map when show_enemies is on in Minimap.gd
+@export var is_enemy : bool = false # Enemies are only on the map when the checkbox in the lobby is on
 @export var view_angle : float = 90.0 # How wide it can see, in degrees. 360 is all the way around
 @export var view_distance : float = 0.0 # How far it can see, in meters. 0 is no cone
 @export var text : String = "" # For example what the monster is doing right now

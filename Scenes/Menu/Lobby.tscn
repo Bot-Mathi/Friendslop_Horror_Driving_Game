@@ -84,6 +84,13 @@ border_color = Color(0.16, 0.13, 0.1, 1)
 
 [sub_resource type="StyleBoxEmpty" id="NoBox"]
 
+[sub_resource type="StyleBoxFlat" id="CheckBoxPaper"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.74, 0.69, 0.57, 1)
+
 [node name="Lobby" type="Node3D"]
 script = ExtResource("lobby")
 
@@ -897,6 +904,25 @@ theme_override_font_sizes/font_size = 20
 text = "1 of 8 players"
 horizontal_alignment = 2
 
+[node name="MonsterCheckBox" type="CheckBox" parent="UserInterface"]
+offset_left = 24.0
+offset_top = 14.0
+offset_right = 300.0
+offset_bottom = 46.0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.16, 0.13, 0.1, 1)
+theme_override_colors/font_hover_color = Color(0.16, 0.13, 0.1, 1)
+theme_override_colors/font_pressed_color = Color(0.16, 0.13, 0.1, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.16, 0.13, 0.1, 1)
+theme_override_fonts/font = ExtResource("medium")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("CheckBoxPaper")
+theme_override_styles/hover = SubResource("CheckBoxPaper")
+theme_override_styles/pressed = SubResource("CheckBoxPaper")
+theme_override_styles/hover_pressed = SubResource("CheckBoxPaper")
+button_pressed = true
+text = "Show monsters on my map (debug)"
+
 [node name="Paper" type="TextureRect" parent="UserInterface"]
 anchors_preset = 7
 anchor_left = 0.5
@@ -997,6 +1023,7 @@ theme_override_font_sizes/font_size = 16
 text = "Get in and turn on the lights"
 horizontal_alignment = 1
 
+[connection signal="toggled" from="UserInterface/MonsterCheckBox" to="." method="_on_monster_check_box_toggled"]
 [connection signal="pressed" from="UserInterface/Paper/LeftButton" to="." method="_on_left_button_pressed"]
 [connection signal="pressed" from="UserInterface/Paper/RightButton" to="." method="_on_right_button_pressed"]
 [connection signal="pressed" from="UserInterface/Paper/ReadyButton" to="." method="_on_ready_button_pressed"]
