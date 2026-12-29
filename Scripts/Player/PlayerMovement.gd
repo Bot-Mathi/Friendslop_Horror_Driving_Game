@@ -47,6 +47,8 @@ const KNEEL_DEPTH = 0.4 # How far down your head goes when you fall to your knee
 const CABLES = preload("res://Scenes/Car/Cables.tscn")
 const BATTERY_REACH = 0.3 # How many meters from the battery you can look, and still use the cables
 
+const PULL_TIME = 5.0 # Seconds you hold E to pull the doll off a car or a friend's face
+
 const NETWORK_SMOOTHING = 15.0 # How fast your friends glide to their new position. Lower is smoother, but more behind
 
 
@@ -99,6 +101,9 @@ var caught_by : CharacterBody3D # The policeman or the Thin One who holds you
 var is_dragged : bool: # Through the forest. Only light saves you, so you can still use your flashlight
 	get: return caught_by != null and caught_by.is_in_group("ThinOne")
 
+var doll : RigidBody3D # The doll on your face (Doll.gd)
+var _pull_timer : float = 0.0 # Seconds you have pulled in a doll
+
 var network_position : Vector3 # Where this player is on their own computer. The Synchronizer node sends it to everyone
 
 @export var sensitivity : float = 0.005
@@ -111,6 +116,7 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var BODY = $Body
 @onready var CROUCH_SHAPECAST = $ShapeCast3D
 @onready var RAYCAST_VISION = $Neck/Camera3D/RayCast3D
+@onready var PART_RAY = $Neck/Camera3D/PartRay # Only sees the loose parts, also when they lie under a vehicle
 @onready var STORAGE_RAY = $Neck/Camera3D/StorageRay # Only sees the trunks, and the things in them
 @onready var RETICAL = $UserInterface/CenterContainer
 @onready var INTERACT_TEXT = $UserInterface/InteractText
@@ -159,6 +165,7 @@ func follow_network(delta : float):
 		network_position += velocity * delta
 		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
 		lean_body() # Also when they stand, so they never get stuck lying down after they respawn
+		CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0) # The doll on their face follows it
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
@@ -196,8 +203,8 @@ func _input(event: InputEvent) -> void:
 		if get_battery_car() != null:
 			ask_to_use_cables.rpc_id(1, get_battery_car().get_path())
 		elif can_interact():
-			var body = RAYCAST_VISION.get_collider()
-			print_debug(RAYCAST_VISION.get_collider())
+			var body = get_body()
+			print_debug(body)
 			if body.is_in_group("Part"):
 				ask_to_take_part.rpc_id(1, body.get_path())
 			elif body.is_in_group("Handbrake"):
@@ -479,6 +486,8 @@ func turn_flashlight(on : bool):
 
 func drop_everything():
 	drop_part()
+	if doll != null: # You are dead or left the game, so she lets go
+		doll.fly_off(Vector3.UP * 4)
 	for thing in belt:
 		if thing != null:
 			thing.drop()
@@ -535,6 +544,42 @@ func store(storage_path : NodePath, place : Transform3D):
 	carried.store(get_node(storage_path), place)
 	lose_carried()
 	INVENTORY_BAR.pop_up()
+
+# ---- The doll ----
+
+# The doll you look at, while she holds on to a car or a friend's face. In a car you can only reach a face.
+# She uses the same raycast as the things in the trunk, because the car's big collision box can be around her
+func get_doll() -> RigidBody3D:
+	if not STORAGE_RAY.is_colliding() or is_down or is_tazed or caught_by != null or _held_door != null or has_big_part():
+		return null
+	var body = STORAGE_RAY.get_collider()
+	if not body.is_in_group("Doll") or not body.can_be_pulled_off():
+		return null
+	return body if not driving or body.state == body.ON_FACE else null
+
+# It starts over if you let go of E or look away
+func pull_off_doll(delta : float):
+	if get_doll() == null or not Input.is_action_pressed("interact"):
+		if _pull_timer > 0:
+			RETICAL.fill = 0
+		_pull_timer = 0.0
+	elif _pull_timer < PULL_TIME:
+		_pull_timer = min(_pull_timer + delta, PULL_TIME)
+		RETICAL.fill = _pull_timer / PULL_TIME
+		if _pull_timer == PULL_TIME:
+			ask_to_pull_off.rpc_id(1, get_doll().get_path())
+
+# On foot you have her in your hands. In a car there is no room for her, so you throw her out to your own side
+@rpc("any_peer", "call_local")
+func ask_to_pull_off(doll_path : NodePath):
+	var pulled_doll = get_node_or_null(doll_path)
+	if pulled_doll == null or not pulled_doll.can_be_pulled_off():
+		return
+	if driving:
+		var side = seat.global_position - car.global_position
+		pulled_doll.fly_off.rpc(car.linear_velocity + Vector3(side.x, 0, side.z) * 25 + Vector3.UP * 4) # So far that she has to crawl back
+	else:
+		take_part.rpc(doll_path)
 
 # ---- Cables between two batteries ----
 
@@ -642,6 +687,8 @@ func respawn(spot : int, vehicle_type : int, color : Color):
 func crash(crash_speed : float):
 	take_damage(crash_speed * 3.6 * CRASH_DAMAGE)
 	PLAYER_ANIMATION.crash()
+	if doll != null:
+		doll.shake_off(crash_speed)
 
 # The car calls this when it crashes hard
 func fly_out_of_car(crash_velocity : Vector3):
@@ -814,13 +861,19 @@ func bounce(old_velocity : Vector3):
 
 # You can get in through any door, but only out through the one you came in.
 # The handbrake can be reached from both seats
+# What you look at. A loose part counts before the seats, because it can lie right behind them
+func get_body() -> CollisionObject3D:
+	if PART_RAY.is_colliding() and not driving:
+		return PART_RAY.get_collider()
+	return RAYCAST_VISION.get_collider()
+
 func can_interact() -> bool:
-	if is_down or is_tazed or caught_by != null or is_reading or RAYCAST_VISION.is_colliding() == false:
+	if is_down or is_tazed or caught_by != null or is_reading or get_body() == null:
 		return false
-	if has_big_part() or is_storage_closest():
+	if has_big_part() or is_storage_closest() or get_doll() != null:
 		return false
 
-	var body = RAYCAST_VISION.get_collider()
+	var body = get_body()
 	if body.is_in_group("Part"):
 		return not driving
 	if driving:
@@ -856,6 +909,7 @@ func _physics_process(delta: float) -> void:
 		die.rpc()
 	hold_door(delta)
 	put_on_part(delta)
+	pull_off_doll(delta)
 	update_interact_text()
 	update_handbrake_text()
 	HEALTH_TEXT.text = str(ceili(health)) + " HP"
@@ -1003,6 +1057,9 @@ func update_interact_text():
 	if _place != null:
 		INTERACT_TEXT.text = "HOLD (E)"
 		return
+	if get_doll() != null:
+		INTERACT_TEXT.text = "HOLD (E) TO PULL HER OFF"
+		return
 	var battery_car = get_battery_car()
 	if battery_car != null:
 		INTERACT_TEXT.text = get_cables_text(battery_car)
@@ -1016,7 +1073,7 @@ func update_interact_text():
 
 	INTERACT_TEXT.visible = _held_door == null and can_interact()
 	if INTERACT_TEXT.visible:
-		var body = RAYCAST_VISION.get_collider()
+		var body = get_body()
 		var only_press = body.is_in_group("Handbrake") or body.is_in_group("Part")
 		INTERACT_TEXT.text = "PRESS (E)" if only_press else "HOLD (E)"
 

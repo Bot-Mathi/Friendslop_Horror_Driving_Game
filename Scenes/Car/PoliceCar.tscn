@@ -280,12 +280,10 @@ shape = SubResource("BoxShape3D_fbuiu")
 
 [node name="EngineSound" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("10_2q5ox")
-autoplay = true
 
 [node name="HornSound" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("horn_sound")
 unit_size = 15.0
-autoplay = true
 
 [node name="Siren" type="AudioStreamPlayer3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, -0.6)
@@ -376,6 +374,88 @@ spot_angle = 75.0
 [node name="MapMarker" parent="." instance=ExtResource("map_marker")]
 is_enemy = true
 view_angle = 360.0
+
+[node name="DollPoses" type="Node3D" parent="."]
+
+[node name="Side_Left" type="Node3D" parent="DollPoses"]
+
+[node name="Hang" type="Marker3D" parent="DollPoses/Side_Left"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 0.14, 2.7)
+
+[node name="Climb" type="Marker3D" parent="DollPoses/Side_Left"]
+transform = Transform3D(0.2447, -0.9641, -0.1026, 0.8496, 0.2642, -0.4565, 0.4673, 0.0245, 0.8838, -0.8992, 0.85, 1.7)
+
+[node name="Crawl" type="Marker3D" parent="DollPoses/Side_Left"]
+transform = Transform3D(0.2325, -0.9726, 0, 0.9726, 0.2325, 0, 0, 0, 1, -0.7783, 1.2, 1.4)
+
+[node name="Reach" type="Marker3D" parent="DollPoses/Side_Left"]
+transform = Transform3D(0.1323, -0.9901, -0.0458, 0.9356, 0.14, -0.3242, 0.3274, 0, 0.9449, -0.9361, 0.87, 0.55)
+
+[node name="Cling" type="Marker3D" parent="DollPoses/Side_Left"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -1, 0.8, 0.05)
+
+[node name="Peek" type="Marker3D" parent="DollPoses/Side_Left"]
+transform = Transform3D(1, 0, 0, 0, 0.7555, 0.6552, 0, -0.6552, 0.7555, -0.42, 1.5494, -0.1)
+
+[node name="Top_Left" type="Node3D" parent="DollPoses"]
+
+[node name="Hang" type="Marker3D" parent="DollPoses/Top_Left"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.14, 2.71)
+
+[node name="Climb" type="Marker3D" parent="DollPoses/Top_Left"]
+transform = Transform3D(1, 0, 0, 0, 0.6755, -0.7374, 0, 0.7374, 0.6755, -0.3, 1.25, 1.7389)
+
+[node name="Crawl" type="Marker3D" parent="DollPoses/Top_Left"]
+transform = Transform3D(0.9997, -0.0256, 0, 0.0256, 0.9997, -0.0003, 0, 0.0003, 1, -0.35, 1.6393, 1.25)
+
+[node name="Reach" type="Marker3D" parent="DollPoses/Top_Left"]
+transform = Transform3D(0.9803, -0.0256, -0.196, 0.025, 0.9997, -0.0053, 0.1961, 0.0003, 0.9806, -0.42, 1.6376, 0.95)
+
+[node name="Listen" type="Marker3D" parent="DollPoses/Top_Left"]
+transform = Transform3D(1, -0.0077, 0.0001, 0.0077, 0.9998, -0.0161, 0, 0.0161, 0.9999, -0.42, 1.6335, 0.05)
+
+[node name="Peek" type="Marker3D" parent="DollPoses/Top_Left"]
+transform = Transform3D(1, 0, 0, 0, 0.7555, 0.6552, 0, -0.6552, 0.7555, -0.42, 1.5494, -0.1)
+
+[node name="Side_Right" type="Node3D" parent="DollPoses"]
+
+[node name="Hang" type="Marker3D" parent="DollPoses/Side_Right"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.14, 2.7)
+
+[node name="Climb" type="Marker3D" parent="DollPoses/Side_Right"]
+transform = Transform3D(0.2447, 0.9641, 0.1026, -0.8496, 0.2642, -0.4565, -0.4673, 0.0245, 0.8838, 0.8992, 0.85, 1.7)
+
+[node name="Crawl" type="Marker3D" parent="DollPoses/Side_Right"]
+transform = Transform3D(0.2325, 0.9726, 0, -0.9726, 0.2325, 0, 0, 0, 1, 0.7783, 1.2, 1.4)
+
+[node name="Reach" type="Marker3D" parent="DollPoses/Side_Right"]
+transform = Transform3D(0.1323, 0.9901, 0.0458, -0.9356, 0.14, -0.3242, -0.3274, 0, 0.9449, 0.9361, 0.87, 0.55)
+
+[node name="Cling" type="Marker3D" parent="DollPoses/Side_Right"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 0.8, 0.05)
+
+[node name="Peek" type="Marker3D" parent="DollPoses/Side_Right"]
+transform = Transform3D(1, 0, 0, 0, 0.7555, 0.6552, 0, -0.6552, 0.7555, -0.42, 1.5494, -0.1)
+
+[node name="Top_Right" type="Node3D" parent="DollPoses"]
+
+[node name="Hang" type="Marker3D" parent="DollPoses/Top_Right"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.14, 2.709)
+
+[node name="Climb" type="Marker3D" parent="DollPoses/Top_Right"]
+transform = Transform3D(1, 0, 0, 0, 0.6755, -0.7374, 0, 0.7374, 0.6755, 0.3, 1.25, 1.7389)
+
+[node name="Crawl" type="Marker3D" parent="DollPoses/Top_Right"]
+transform = Transform3D(1, 0.0079, 0, -0.0079, 1, 0.0005, 0, -0.0005, 1, 0.35, 1.6346, 1.25)
+
+[node name="Reach" type="Marker3D" parent="DollPoses/Top_Right"]
+transform = Transform3D(0.9806, 0.0079, 0.1961, -0.0079, 1, -0.0011, -0.1961, -0.0005, 0.9806, 0.42, 1.6339, 0.95)
+
+[node name="Listen" type="Marker3D" parent="DollPoses/Top_Right"]
+transform = Transform3D(0.8574, -0.0077, 0.5146, 0.0148, 0.9998, -0.0098, -0.5144, 0.0161, 0.8574, 0.1, 1.6375, 0.05)
+
+[node name="Peek" type="Marker3D" parent="DollPoses/Top_Right"]
+transform = Transform3D(1, 0, 0, 0, 0.7555, 0.6552, 0, -0.6552, 0.7555, -0.42, 1.5494, -0.1)
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

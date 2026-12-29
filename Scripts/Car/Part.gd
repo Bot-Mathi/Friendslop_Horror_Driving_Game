@@ -6,11 +6,12 @@ extends RigidBody3D
 # The small things are held in one hand and fit on the belt. When it hangs on the belt or lies in a trunk (Storage.gd),
 # it is a child of that place, so it moves together with it
 
-const SHINE = preload("res://Scenes/Car/Part_Shine.tres")
+const GLOW = preload("res://Scenes/Car/Part_Glow.tres")
+const OUTLINE_SIZE = 0.01 # How thick the glowing outline is, in meters
 const SMALLEST_SIZE = 0.15 # Meters. The small parts are easier to look at when their box is a bit bigger
 const CARRY_POSITION = Vector3(0, -0.55, -0.75) # In front of the eyes of the one who carries it
 const RAISE_TIME = 0.35 # Seconds it takes to get it up in front of you
-const GROUND_LAYERS = [2, 33] # The collision layer and mask when it lies on the ground
+const GROUND_LAYERS = [2 + 128, 33] # The collision layer and mask when it lies on the ground. Only loose parts are on 128
 const STORED_LAYERS = [64, 0] # The same in a trunk. Nothing can hit it there, but the player can look at it
 
 const SMALL_THINGS = ["Flashlight", "Crowbar", "Frying_Pan", "Cables", "Headlight", "Side_Mirror", "Number_Plate", "Horn", "Wiper"]
@@ -19,6 +20,7 @@ const SMALL_THINGS = ["Flashlight", "Crowbar", "Frying_Pan", "Cables", "Headligh
 var is_dead : bool = false # Only for batteries
 var carrier : CharacterBody3D # The player who carries it
 var storage : Node3D # The trunk or the crate it lies in
+var outlines = [] # The glowing edge around each model. You only see it on the ground, where a thing is hard to find
 var raised : float = 0.0 # 0 is down at your side, and 1 is in front of you. The arms follow it (PlayerAnimation.gd)
 
 var is_small : bool:
@@ -29,12 +31,23 @@ var is_small : bool:
 @onready var HANG = $Hang # Where it hangs on the belt
 
 func _ready():
-	set_shine(true)
+	add_outlines()
 
-# It only shines on the ground, where it is hard to find
-func set_shine(on : bool):
+# An outline is a copy of the model that is a bit bigger and turned inside out, so you only see the edge of it
+func add_outlines():
 	for model in find_children("*", "MeshInstance3D", true, false):
-		model.material_overlay = SHINE if on else null
+		var outline = MeshInstance3D.new()
+		outline.mesh = model.mesh.create_outline(OUTLINE_SIZE)
+		outline.material_override = GLOW
+		outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var size = model.get_aabb().size
+		outline.set_instance_shader_parameter("push_back", min(size.x, size.y, size.z) / 2)
+		model.add_child(outline)
+		outlines.append(outline)
+
+func show_outlines(on : bool):
+	for outline in outlines:
+		outline.visible = on
 
 # Looks just like the part on the car. The seat is also inside the door, but we only want the models
 func copy_model(part : Node3D):
@@ -42,7 +55,6 @@ func copy_model(part : Node3D):
 	for child in model.get_children():
 		if child is MeshInstance3D:
 			child.material_override = null
-			child.material_overlay = SHINE
 		else:
 			child.free()
 	model.get_child(0).transform = Transform3D() # The door or the hood could be open
@@ -60,6 +72,7 @@ func copy_model(part : Node3D):
 	SHAPE.shape.size = box.size.max(Vector3.ONE * SMALLEST_SIZE)
 	GRIP.position.y = -box.size.y / 2 # You hold it at the bottom, and it hangs in the top
 	HANG.position.y = box.size.y / 2
+	add_outlines()
 
 func get_color():
 	return get_child(-1).get_child(0).get_instance_shader_parameter("paint_color")
@@ -82,7 +95,7 @@ func pick_up(player : CharacterBody3D):
 	raised = 0.0
 	freeze = true
 	SHAPE.disabled = true
-	set_shine(false)
+	show_outlines(false)
 	if is_small:
 		move_to(player.PLAYER_ANIMATION.HAND, GRIP)
 	else:
@@ -109,7 +122,7 @@ func store(new_storage : Node3D, place : Transform3D):
 	storage = new_storage
 	freeze = true
 	SHAPE.disabled = false
-	set_shine(false)
+	show_outlines(false)
 	collision_layer = STORED_LAYERS[0]
 	collision_mask = STORED_LAYERS[1]
 	reparent(storage)
@@ -123,7 +136,7 @@ func let_go(map : Node, velocity : Vector3):
 	reparent(map)
 	collision_layer = GROUND_LAYERS[0]
 	collision_mask = GROUND_LAYERS[1]
-	set_shine(true)
+	show_outlines(true)
 	SHAPE.disabled = false
 	freeze = false
 	linear_velocity = velocity

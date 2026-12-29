@@ -62,7 +62,8 @@ func finish_crash():
 	var hit_speed = crash_speed
 	if _other_car != null:
 		hit_speed += crash_speed * CAR.mass / _other_car.mass
-	CAR.PARTS.crash(hit_speed, _velocity_before)
+	if not CAR.is_unbreakable:
+		CAR.PARTS.crash(hit_speed, _velocity_before)
 
 	# People fly the way they were driving. If something hit them while they stood still, they fly the way it pushed them
 	var velocity = _velocity_before

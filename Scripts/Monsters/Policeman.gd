@@ -160,6 +160,10 @@ func change_state(new_state : int):
 		_unseen_time = 0.0
 		TAZER.remove_wire() # It isn't fired yet
 
+	if state in [SIT, ON_FOOT]:
+		for body in get_collision_exceptions(): # The things he had to walk through
+			remove_collision_exception_with(body)
+
 	# The car door is open while he climbs through it
 	var car_door = own_door.get_parent()
 	police_car.open_doors.erase(car_door)
@@ -199,6 +203,8 @@ func change_state(new_state : int):
 			OPENED_ANIMATION.play("Close")
 
 func get_state_text() -> String:
+	if state == SIT and police_car.chased != null:
+		return "2: Chasing a car"
 	if state == SIT:
 		return "1: Driving around" if police_car.target == null else "2: Driving to the EMP'ed car"
 	if state == RETURN:

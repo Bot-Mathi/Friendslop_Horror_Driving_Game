@@ -43,6 +43,8 @@
 [ext_resource type="PackedScene" uid="uid://d3e0fbphveejm" path="res://Models/HighPoly/Trees/Pine_Tall.glb" id="tall"]
 [ext_resource type="Script" path="res://Scripts/Forest/PlaceThinOnes.gd" id="place_thin_ones"]
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/ThinOne.tscn" id="thin_one"]
+[ext_resource type="Script" path="res://Scripts/Forest/PlaceDolls.gd" id="place_dolls"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/Doll.tscn" id="doll"]
 [ext_resource type="PackedScene" uid="uid://bj0qckk0tbov3" path="res://Models/HighPoly/Trees/Pine_Twisted.glb" id="twisted"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Vespa.tscn" id="vespa"]
 [ext_resource type="PackedScene" uid="uid://dq2bxvlsl51o7" path="res://Models/HighPoly/Trees/Pine_Young.glb" id="young"]
@@ -218,6 +220,11 @@ amount_on_mud = 0.8
 script = ExtResource("place_thin_ones")
 map = NodePath("../Map")
 thin_one = ExtResource("thin_one")
+
+[node name="Dolls" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("place_dolls")
+map = NodePath("../Map")
+doll = ExtResource("doll")
 
 [node name="Players" type="Node3D" parent="." unique_id=172935637 node_paths=PackedStringArray("map")]
 script = ExtResource("players")

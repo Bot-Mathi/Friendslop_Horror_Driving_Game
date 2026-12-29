@@ -32,6 +32,12 @@ func _physics_process(delta: float) -> void:
 func has_light_on() -> bool:
 	return super() or is_on("Cabin light")
 
+# Runs in Vehicle.gd first, and turns on the engine and the headlights
+func set_driver(id : int):
+	super(id)
+	if id != 0:
+		switches["Cabin light"] = true
+
 # The seat you get when you open a door. It is null if someone already sits there
 func get_free_seat(door : StaticBody3D) -> StaticBody3D:
 	var person = driver if door.is_in_group("Driver") else passenger

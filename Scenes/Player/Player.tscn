@@ -216,6 +216,10 @@ target_position = Vector3(0, 0, -3)
 collision_mask = 3
 script = SubResource("GDScript_kpjcp")
 
+[node name="PartRay" type="RayCast3D" parent="Neck/Camera3D"]
+target_position = Vector3(0, 0, -3)
+collision_mask = 128
+
 [node name="StorageRay" type="RayCast3D" parent="Neck/Camera3D"]
 target_position = Vector3(0, 0, -2.5)
 collision_mask = 64

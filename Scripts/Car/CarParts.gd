@@ -94,7 +94,7 @@ func crash(crash_speed : float, car_velocity : Vector3):
 func get_throw_velocity(part : Node3D, car_velocity : Vector3) -> Vector3:
 	var direction = CAR.global_position.direction_to(part.global_position)
 	var velocity = car_velocity * PARTS[part.name].throw * randf_range(0.7, 1.3)
-	velocity += Vector3(direction.x, 0, direction.z) * side_speed
+	velocity += Vector3(direction.x, 0, direction.z).normalized() * side_speed # Far enough away, so it doesn't land under the car
 	velocity += Vector3.UP * up_speed * randf_range(0.5, 1.5)
 	return velocity
 

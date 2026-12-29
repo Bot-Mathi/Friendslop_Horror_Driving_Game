@@ -232,12 +232,10 @@ shape = SubResource("BushDetector")
 
 [node name="EngineSound" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("engine_sound")
-autoplay = true
 
 [node name="HornSound" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("horn_sound")
 unit_size = 15.0
-autoplay = true
 
 [node name="Smoke" parent="." instance=ExtResource("smoke")]
 
@@ -341,6 +339,19 @@ shape = SubResource("CrateLeft")
 [node name="Right" type="CollisionShape3D" parent="Storage"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.215, 0.115, 0)
 shape = SubResource("CrateRight")
+
+[node name="DollPoses" type="Node3D" parent="."]
+
+[node name="Way" type="Node3D" parent="DollPoses"]
+
+[node name="Hang" type="Marker3D" parent="DollPoses/Way"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 1.26)
+
+[node name="Crawl" type="Marker3D" parent="DollPoses/Way"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0.98)
+
+[node name="Cling" type="Marker3D" parent="DollPoses/Way"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.97, -0.47)
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

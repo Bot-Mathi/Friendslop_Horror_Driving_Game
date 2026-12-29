@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/Car/Part.tscn" id="part"]
+[ext_resource type="Script" path="res://Scripts/Monsters/Doll.gd" id="doll_script"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Doll.glb" id="doll"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
+[ext_resource type="AudioStream" path="res://Sounds/DollGiggle.wav" id="giggle"]
+[ext_resource type="AudioStream" path="res://Sounds/DollScratch.wav" id="scratch"]
+[ext_resource type="AudioStream" path="res://Sounds/DollScream.wav" id="scream"]
+
+[sub_resource type="BoxShape3D" id="Box"]
+size = Vector3(0.44, 0.66, 0.36)
+
+[node name="Doll" groups=["Doll"] instance=ExtResource("part")]
+mass = 3.0
+script = ExtResource("doll_script")
+type = "Doll"
+
+[node name="CollisionShape3D" parent="." index="0"]
+shape = SubResource("Box")
+
+[node name="Doll" parent="." instance=ExtResource("doll")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.33, 0)
+
+[node name="MapMarker" parent="." instance=ExtResource("map_marker")]
+is_enemy = true
+
+[node name="Giggle" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("giggle")
+unit_size = 5.0
+
+[node name="Scratch" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("scratch")
+unit_size = 5.0
+
+[node name="Scream" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("scream")
+unit_size = 12.0

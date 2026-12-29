@@ -4,7 +4,10 @@ extends "res://Scripts/Car/car.gd"
 # When it gets close to a car that is turned on, it charges an EMP for 2 seconds. Then a ring of light kills the battery in the car.
 # If you turn off the engine and all the lights in the book before the ring reaches you, they drive past you.
 # Then they drive to it, and walk over to look inside. Policeman.gd is what they do on foot.
+# If the ring hits nobody, they chase the car they tried to hit. They stop after 30 seconds, or when they crash.
 # While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
+# When no player is close enough to see them, they are put back in the car, so they never get stuck somewhere.
+# If it is stolen, they are put next to each other on the road instead.
 # Only the host decides what the police do. Without a map there is no police, so the car is free to drive
 
 const Policeman = preload("res://Scripts/Monsters/Policeman.gd")
@@ -22,12 +25,23 @@ const POLICE = -1 # The driver and passenger when the policemen sit there. Playe
 @export var lane : float = 1.6 # How far to the right of the middle of the road it drives
 @export var foot_view : float = 20.0 # On foot, they inspect every car that stands still and is closer than this
 @export var look_ahead : float = 7.0 # It steers towards a point on the road this many meters in front of it
+@export var sight_range : float = 80.0 # The fog hides everything further away than this
+
+@export_group("Chase")
+@export var chase_time : float = 30.0
+@export var chase_speed : float = 20.0 # The highest speed. 20 is 72 km/h
+@export var chase_distance : float = 7.0 # They try to stay this many meters behind the car
+@export var rest_time : float = 10.0 # Seconds after a chase before they can use the EMP again
 
 var _policemen = [] # Empty when there is no map
 var _road : PackedVector2Array # The points along the road it is driving on
 var _point : int = 0 # The point on the road it steers towards
 
 var target : RigidBody3D # The car the EMP killed. They have it until they sit in the police car again
+var chased : RigidBody3D # The car they chase
+var _suspect : RigidBody3D # The car they charged the EMP for. They chase it if the ring hits nobody
+var _trail : PackedVector2Array # Everywhere that car has been since then, so they can follow it
+var _chase_timer : float = -INF # Seconds left of the chase. Below 0 they rest
 var is_stolen : bool = false # The policemen are on foot until they find it again
 var _inspected = [] # The cars they have been at since it was stolen
 var _wait_timer : float = 0.0
@@ -48,6 +62,7 @@ func _ready():
 	switches["Siren light"] = true
 	switches["Siren sound"] = false
 	SIREN.finished.connect(siren_finished)
+	$Damage.crash.connect(chase_crash)
 	if map != null:
 		add_to_group("Police")
 		add_policemen()
@@ -94,6 +109,7 @@ func set_police_inside(inside : bool):
 	driver = POLICE if inside else 0
 	passenger = POLICE if inside else 0
 	switches["Engine"] = inside
+	is_unbreakable = false
 	if inside:
 		target = null
 		PARTS.battery_is_dead = false # Another police car may have killed it
@@ -114,8 +130,13 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if driver == POLICE:
+		_chase_timer -= delta
 		if EMP.is_spreading():
 			kill_cars()
+		elif chased != null:
+			add_to_trail(chased)
+			if _chase_timer < 0 or not is_turned_on(chased): # They drive past a dark car
+				stop_chase.rpc()
 		elif target == null:
 			look_for_cars()
 		elif linear_velocity.length() < 0.5 and handbrake_locked:
@@ -128,22 +149,59 @@ func _physics_process(delta: float) -> void:
 		is_stolen = true
 	if are_policemen(Policeman.ON_FOOT):
 		walk_along_road()
+	elif is_stolen and is_out_of_sight(_policemen):
+		find_road(_policemen[0])
+		_policemen[0].global_position = map.get_ground_point(get_flat_goal(-1.0))
+		_policemen[1].global_position = map.get_ground_point(get_flat_goal(1.0))
+		walk_on()
+	elif not is_stolen and is_out_of_sight(_policemen + [self]):
+		drive_on(Policeman.SIT)
 	elif are_policemen(Policeman.WAIT) and is_stolen:
 		find_road(_policemen[0])
-		for man in _policemen:
-			man.change_state.rpc(Policeman.ON_FOOT)
+		walk_on()
 	elif are_policemen(Policeman.WAIT):
-		set_police_inside.rpc(true)
-		find_road(self)
-		_inspected.clear()
-		for man in _policemen:
-			man.change_state.rpc(Policeman.GET_IN)
+		drive_on(Policeman.GET_IN)
+
+# They get in, or already sit there
+func drive_on(state : int):
+	set_police_inside.rpc(true)
+	find_road(self)
+	_inspected.clear()
+	for man in _policemen:
+		man.change_state.rpc(state)
+
+# Along the road, next to each other
+func walk_on():
+	for man in _policemen:
+		man.change_state.rpc(Policeman.ON_FOOT)
+
+# Every player is too far away to see them
+func is_out_of_sight(nodes : Array) -> bool:
+	for player in map.get_node("../Players").get_children():
+		for node in nodes:
+			if player is CharacterBody3D and player.global_position.distance_to(node.global_position) < sight_range:
+				return false
+	return true
 
 func look_for_cars():
-	if EMP.is_charging() or EMP.is_quiet():
+	if _suspect != null:
+		add_to_trail(_suspect)
+	if EMP.is_charging():
 		return
+	if _suspect != null: # The ring didn't hit anyone
+		if is_turned_on(_suspect):
+			start_chase.rpc(_suspect.get_path())
+			_road = _trail
+			_point = map.get_closest_point(_road, get_flat_position(self))
+		_suspect = null
+		return
+	if EMP.is_quiet() or _chase_timer > -rest_time:
+		return
+	is_unbreakable = false
 	for car in get_tree().get_nodes_in_group("Car"):
 		if can_hit(car):
+			_suspect = car
+			start_trail()
 			start_emp.rpc()
 			return
 
@@ -153,7 +211,23 @@ func kill_cars():
 		var distance = EMP.RING.global_position.distance_to(car.global_position)
 		if distance < EMP.get_radius() and is_turned_on(car) and not has_other_police(car):
 			_wait_timer = 0.0
+			_suspect = null
 			kill_car.rpc(car.get_path())
+
+# First they follow the road to the car, and from there they drive the same way as it does
+func start_trail():
+	var car_point = map.get_closest_point(_road, get_flat_position(_suspect))
+	_trail = [get_flat_position(self)]
+	if car_point > _point: # It is in front of them
+		_trail.append_array(_road.slice(_point, car_point))
+	_trail.append(get_flat_position(_suspect))
+
+# A new point for each meter it drives
+func add_to_trail(car : RigidBody3D):
+	if get_flat_position(car).distance_to(_trail[-1]) > 1.0:
+		_trail.append(get_flat_position(car))
+	if chased != null:
+		_road = _trail
 
 # It is close enough to charge the EMP
 func can_hit(car : RigidBody3D) -> bool:
@@ -186,10 +260,32 @@ func kill_car(car_path : NodePath):
 	if target == null:
 		target = car
 
+# Runs for everyone
+@rpc("any_peer", "call_local")
+func start_chase(car_path : NodePath):
+	chased = get_node(car_path)
+	_chase_timer = chase_time
+	is_unbreakable = true
+	switches["Siren sound"] = true
+
+# Runs for everyone
+@rpc("any_peer", "call_local")
+func stop_chase():
+	chased = null
+	_chase_timer = 0.0
+	switches["Siren sound"] = false
+	if multiplayer.is_server():
+		find_road(self)
+
+# The Damage node calls this every time the car crashes
+func chase_crash(_crash_speed : float):
+	if multiplayer.is_server() and chased != null:
+		stop_chase.rpc()
+
 # It is quiet for a moment after the blast. If they hit a car, the siren starts again after that
 func siren_sound():
 	var is_quiet = EMP.is_quiet()
-	if is_quiet and not EMP.is_spreading() and target == null:
+	if is_quiet and not EMP.is_spreading() and target == null and chased == null:
 		switches["Siren sound"] = false
 
 	SIREN.pitch_scale = EMP.get_siren_pitch()
@@ -200,7 +296,7 @@ func siren_sound():
 
 # The sound is 15 seconds long. It starts again if a player drives, and else the siren turns off by itself
 func siren_finished():
-	if driver <= 0:
+	if driver <= 0 and chased == null:
 		switches["Siren sound"] = false
 
 # Only the computer that moves the dead car can slow it down
@@ -249,10 +345,13 @@ func walk_along_road():
 
 # They walk next to each other. The side is how far to the right of the middle of the road
 func get_foot_goal(side : float) -> Vector3:
+	var goal = get_flat_goal(side)
+	return Vector3(goal.x, 0, goal.y)
+
+func get_flat_goal(side : float) -> Vector2:
 	var i = min(_point, _road.size() - 2)
 	var right = -_road[i].direction_to(_road[i + 1]).orthogonal()
-	var goal = _road[_point] + right * side
-	return Vector3(goal.x, 0, goal.y)
+	return _road[_point] + right * side
 
 # ---- How it drives ----
 
@@ -281,6 +380,10 @@ func get_input():
 	var angle = atan2(-goal.x, -goal.z) # More than 0 is to the left
 	steering_input = clamp(angle * 2, -1, 1)
 	var wanted_speed = turn_speed if abs(angle) > 0.5 else patrol_speed
+	var max_throttle = 0.4
+	if chased != null:
+		wanted_speed = get_chase_speed()
+		max_throttle = 1.0
 
 	choose_direction(angle)
 	if _reverse_time > 0:
@@ -292,8 +395,17 @@ func get_input():
 	elif gear == -1:
 		brake = 1.0 # Changes back to first gear
 	else:
-		throttle = clamp((wanted_speed - speed) * 0.3, 0, 0.4)
+		throttle = clamp((wanted_speed - speed) * 0.3, 0, max_throttle)
 		brake = clamp((speed - wanted_speed - 1) * 0.2, 0, 1)
+
+# It drives as fast as the car it chases, and faster when it is far behind. It slows down before a turn
+func get_chase_speed() -> float:
+	var distance = global_position.distance_to(chased.global_position)
+	var wanted_speed = chased.linear_velocity.length() + (distance - chase_distance) * 0.5
+	var point = _road[min(_point + int(speed), _road.size() - 1)] # Where it is about a second later
+	var goal = to_local(Vector3(point.x, global_position.y, point.y))
+	var turn = abs(atan2(-goal.x, -goal.z))
+	return clamp(wanted_speed, 0, lerp(chase_speed, turn_speed, min(turn, 1.0)))
 
 # It waits until the dead car stands still. Then it stops close to it, or at the closest place on the road
 func is_stopping() -> bool:
@@ -314,6 +426,9 @@ func find_next_point(walker : Node3D, distance : float):
 		turn_around()
 	while get_flat_position(walker).distance_to(_road[_point]) < distance:
 		_point += 1
+		if _point == _road.size() and chased != null: # They have reached the car
+			_point -= 1
+			return
 		if _point == _road.size():
 			choose_next_road()
 			return
@@ -340,11 +455,11 @@ func is_road_free(road : PackedVector2Array) -> bool:
 func get_road_goal() -> Vector3:
 	var i = min(_point, _road.size() - 2)
 	var right = -_road[i].direction_to(_road[i + 1]).orthogonal()
-	var side = lane
+	var side = lane if chased == null else 0.0
 	for car in get_tree().get_nodes_in_group("Car"):
 		var offset = get_flat_position(car) - _road[_point]
 		var car_side = offset.dot(right)
-		if car != self and offset.length() < 8 and abs(car_side - lane) < 3:
+		if car != self and car != chased and offset.length() < 8 and abs(car_side - side) < 3:
 			side = car_side - _car_room if car_side > 0 else car_side + _car_room
 	var goal = _road[_point] + right * side
 	return Vector3(goal.x, global_position.y, goal.y)

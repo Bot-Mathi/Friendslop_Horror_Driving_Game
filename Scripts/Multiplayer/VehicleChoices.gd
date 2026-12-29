@@ -16,6 +16,8 @@ const COLORS = [
 	Color(0.7, 0.4, 0.03), # Yellow
 	Color(0.08, 0.2, 0.09), # Green
 	Color(0.62, 0.2, 0.03), # Orange
+	Color(0.75, 0.22, 0.42), # Pink
+	Color(0.25, 0.08, 0.42), # Purple
 	Color(0.3, 0.32, 0.33), # Gray
 	Color(0.03, 0.03, 0.035), # Black
 ]

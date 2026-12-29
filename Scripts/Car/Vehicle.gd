@@ -86,6 +86,8 @@ var cables : Node3D # The cables on the battery (Cables.gd). It is null if there
 
 var stun_time : float = 0.0 # Seconds left before it works again after a tazer hit it. The battery is fine
 
+var is_unbreakable : bool = false # No parts fall off in a crash. The police use it while they chase someone
+
 var throttle : float = 0.0
 var brake : float = 0.0
 var steering_input : float = 0.0
@@ -126,6 +128,8 @@ func _ready():
 func start():
 	send_movement()
 	SYNCHRONIZER.public_visibility = true # Now it can send to the others
+	ENGINE_SOUND.play() # They always play from now on, but they are paused when they are turned off
+	HORN_SOUND.play()
 	set_physics_process(true)
 	control_from(1)
 
@@ -215,7 +219,7 @@ func turn_switch(switch_name : String, on : bool):
 func is_on(switch_name : String) -> bool:
 	return switches[switch_name] and switch_works(switch_name) and stun_time <= 0
 
-# The police come when they see a light, and the Thin One stays away from it
+# The police come when they see a light
 func has_light_on() -> bool:
 	return is_on("Lights")
 
