@@ -91,5 +91,6 @@ func stabilize():
 	apply_torque(torque * inertia.z)
 
 # The Damage node calls this when it crashes hard, right before everyone is thrown off
-func _on_damage_big_crash(_crash_velocity : Vector3):
+func _on_damage_big_crash(crash_velocity : Vector3):
 	has_fallen = true
+	STORAGE.spill(crash_velocity) # The crate has no lid

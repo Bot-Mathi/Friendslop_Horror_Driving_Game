@@ -29,6 +29,8 @@ const LONG_FALL = 30.0 # When you are this many meters away from where you fell 
 const LIE_TIME = 1.5 # Seconds you lie still before you start to stand up
 const STAND_UP_TIME = 2.0
 
+const MAX_LOOK_BACK = 110.0 # How many degrees you can look to each side in a vehicle
+
 const DOOR_TIME = 1.0 # Seconds you hold E to get in or out of the car
 const DOOR_OPENS = 0.3 # How much of that time goes by before the door opens
 const MAX_DOOR_DISTANCE = 5.0
@@ -74,7 +76,8 @@ var _door_timer : float = 0.0 # Seconds you have held E
 
 var is_reading : bool = false # Holding the book with all the parts and switches (Book.gd)
 
-var carried : RigidBody3D # The car part in your hands
+var carried : RigidBody3D # The car part or the tool in your hands
+var belt = [null, null, null] # The small things you have. The one in your hand keeps its place, so you can put it back
 var _place : Node3D # The empty place on the car you look at, where the part fits
 var _place_timer : float = 0.0 # Seconds you have held E to put the part on
 
@@ -92,7 +95,9 @@ var _tazed_timer : float = 0.0 # Seconds left until you can move again
 var _kneel_depth : float = 0.0 # How far down your head is right now
 var is_tazed : bool:
 	get: return _tazed_timer > 0
-var caught_by : CharacterBody3D # The policeman who holds you
+var caught_by : CharacterBody3D # The policeman or the Thin One who holds you
+var is_dragged : bool: # Through the forest. Only light saves you, so you can still use your flashlight
+	get: return caught_by != null and caught_by.is_in_group("ThinOne")
 
 var network_position : Vector3 # Where this player is on their own computer. The Synchronizer node sends it to everyone
 
@@ -103,13 +108,16 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var CAMERA := $Neck/Camera3D
 @onready var ANIMATION_PLAYER = $AnimationPlayer
 @onready var PLAYER_ANIMATION = $PlayerAnimation
+@onready var BODY = $Body
 @onready var CROUCH_SHAPECAST = $ShapeCast3D
 @onready var RAYCAST_VISION = $Neck/Camera3D/RayCast3D
+@onready var STORAGE_RAY = $Neck/Camera3D/StorageRay # Only sees the trunks, and the things in them
 @onready var RETICAL = $UserInterface/CenterContainer
 @onready var INTERACT_TEXT = $UserInterface/InteractText
 @onready var CAR_METER = $UserInterface/CarMeter
 @onready var HANDBRAKE_TEXT = $UserInterface/HandbrakeText
 @onready var BOOK = $Book
+@onready var INVENTORY_BAR = $UserInterface/InventoryBar
 @onready var STUN_BLUR = $UserInterface/StunBlur
 @onready var STAMINA_METER = $UserInterface/StaminaMeter
 @onready var HEALTH_TEXT = $UserInterface/HealthText
@@ -121,12 +129,10 @@ func _ready():
 	if is_multiplayer_authority(): # This is your own player
 		CAMERA.make_current()
 	else: # This is one of your friends. They move their player on their own computer
-		set_physics_process(false)
 		set_process_input(false)
 		set_process_unhandled_input(false)
 		$UserInterface.hide()
 
-# The position only comes 20 times a second, so your friends glide towards it. Otherwise it looks choppy
 func _process(delta: float) -> void:
 	_tazed_timer = max(_tazed_timer - delta, 0.0)
 	if is_down: # A car hit you
@@ -135,22 +141,36 @@ func _process(delta: float) -> void:
 	if is_multiplayer_authority():
 		network_position = global_position
 		is_reading = driving and not is_tazed and _held_door == null and Input.is_action_pressed("crouch") # Ctrl
-	elif driving:
-		sit_in_car()
-	elif caught_by != null:
-		hang(delta)
-	else:
-		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
-		lean_body() # Also when they stand, so they never get stuck lying down after they respawn
 
 	if _held_door != null and _door_timer > DOOR_TIME * DOOR_OPENS:
 		var open_doors = _held_door.owner.open_doors
 		if not _held_door.get_parent() in open_doors:
 			open_doors.append(_held_door.get_parent())
 
+# The position only comes 20 times a second. In between, your friends keep moving with the same speed,
+# and glide towards the position. Otherwise it looks choppy
+func follow_network(delta : float):
+	if driving:
+		sit_in_car()
+	elif is_dragged:
+		be_dragged(delta)
+	elif caught_by != null:
+		hang(delta)
+	else:
+		network_position += velocity * delta
+		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
+		lean_body() # Also when they stand, so they never get stuck lying down after they respawn
+
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
 		get_tree().quit()
+
+	# First, so you can also take your flashlight while the Thin One drags you
+	for slot in belt.size():
+		if event.is_action_pressed("slot_" + str(slot + 1)):
+			INVENTORY_BAR.pop_up()
+			if can_use_hands():
+				ask_to_use_slot.rpc_id(1, slot)
 
 	if caught_by != null or is_tazed:
 		return
@@ -168,14 +188,12 @@ func _input(event: InputEvent) -> void:
 			elif CROUCH_SHAPECAST.is_colliding() == true:
 				uncrouch_check()
 			
-	if event.is_action_pressed("interact"):
-		if carried != null:
-			if _place == null: # Otherwise you are putting it on
-				drop_part.rpc()
-		elif get_battery_car() != null:
+	if event.is_action_pressed("drop") and carried != null:
+		drop_part.rpc()
+
+	if event.is_action_pressed("interact") and _place == null: # Otherwise you are putting a part on
+		if get_battery_car() != null:
 			ask_to_use_cables.rpc_id(1, get_battery_car().get_path())
-		elif cables != null:
-			drop_part.rpc()
 		elif can_interact():
 			var body = RAYCAST_VISION.get_collider()
 			print_debug(RAYCAST_VISION.get_collider())
@@ -188,6 +206,8 @@ func _input(event: InputEvent) -> void:
 				grab_door.rpc(seat_body.get_path())
 				if _is_crouching:
 					crouching(false)
+		elif get_storage() != null:
+			use_storage()
 
 # Getting in and out takes a second. It stops if you let go of E, or if the car drives away from you
 func hold_door(delta : float):
@@ -260,6 +280,7 @@ func ask_to_get_in(door_path : NodePath):
 func get_in_car(door_path : NodePath):
 	var body = get_node(door_path)
 	let_go_of_door()
+	put_away() # You need your hands in the car
 	CAMERA.position = Vector3.ZERO
 	crouching(false)
 	ANIMATION_PLAYER.play("RESET")
@@ -327,22 +348,33 @@ func leave_car():
 @rpc("any_peer", "call_local")
 func ask_to_take_part(part_path : NodePath):
 	var part = get_node_or_null(part_path)
-	if part != null and part.carrier == null and carried == null and cables == null:
+	if part != null and part.carrier == null and not has_big_part():
 		take_part.rpc(part_path)
 
+# Small things get a place on the belt right away. If the belt is full, you only have it in your hand
 @rpc("any_peer", "call_local")
 func take_part(part_path : NodePath):
+	put_away()
 	carried = get_node(part_path)
 	carried.pick_up(self)
+	if carried.is_small and null in belt:
+		belt[belt.find(null)] = carried
+	INVENTORY_BAR.pop_up()
 
-# Also drops the cables
+# Only what is in your hands. Also drops the cables
 @rpc("call_local")
 func drop_part():
 	if carried != null:
 		carried.drop()
-		carried = null
+		lose_carried()
 	if cables != null:
 		cables.remove()
+
+# The thing in your hands is not yours anymore
+func lose_carried():
+	if carried in belt:
+		belt[belt.find(carried)] = null
+	carried = null
 
 # Hold E to put the part you carry on a car. Heavy parts take longer
 func put_on_part(delta : float):
@@ -395,14 +427,116 @@ func put_on(place_path : NodePath):
 	var place = get_node(place_path)
 	place.owner.PARTS.put_on(place, carried)
 	carried.queue_free()
-	carried = null
+	lose_carried()
+
+# ---- The belt ----
+
+func can_use_hands() -> bool:
+	return not driving and not is_down and not is_tazed and (caught_by == null or is_dragged) and _held_door == null
+
+# Parts that don't fit on the belt. You need both hands for them
+func has_big_part() -> bool:
+	return carried != null and not carried.is_small
+
+# The host answers this, so everyone does it in the same order if you also pick something up
+@rpc("any_peer", "call_local")
+func ask_to_use_slot(slot : int):
+	use_slot.rpc(slot)
+
+# Takes the thing from the belt, or puts it back if it already is in your hand
+@rpc("any_peer", "call_local")
+func use_slot(slot : int):
+	var thing = belt[slot]
+	if thing == null and not carried in belt: # Don't drop what you carry just because the slot is empty
+		return
+	var was_in_hand = thing == carried
+	put_away()
+	if thing != null and not was_in_hand:
+		carried = thing
+		carried.pick_up(self)
+
+# Frees your hands. What doesn't have a place on the belt falls on the ground
+func put_away():
+	if cables != null:
+		cables.remove()
+	if carried == null:
+		return
+	if carried in belt:
+		carried.hang_on_belt(PLAYER_ANIMATION.SLOTS[belt.find(carried)])
+		carried = null
+	else:
+		drop_part()
+
+func drop_everything():
+	drop_part()
+	for thing in belt:
+		if thing != null:
+			thing.drop()
+	belt.fill(null)
+
+# ---- The trunk, and the crate on the Vespa ----
+
+# The storage you look at. It is null if you can't reach any
+func get_storage() -> Node3D:
+	if not can_use_hands() or not STORAGE_RAY.is_colliding():
+		return null
+	var body = STORAGE_RAY.get_collider()
+	return body.storage if body.is_in_group("Part") else body.owner.STORAGE
+
+# The seat on the Vespa is right behind the crate, so the closest one counts
+func is_storage_closest() -> bool:
+	var eyes = CAMERA.global_position
+	return get_storage() != null and eyes.distance_to(STORAGE_RAY.get_collision_point()) < eyes.distance_to(RAYCAST_VISION.get_collision_point())
+
+func use_storage():
+	var storage = get_storage()
+	var body = STORAGE_RAY.get_collider()
+	if not storage.is_open:
+		storage.turn_lid.rpc(true)
+	elif body.is_in_group("Part") and not has_big_part():
+		ask_to_take_part.rpc_id(1, body.get_path())
+	elif carried != null and not body.is_in_group("Lid"):
+		var point = storage.get_floor_point(storage.to_local(STORAGE_RAY.get_collision_point()))
+		ask_to_store.rpc_id(1, storage.get_path(), storage.get_place(carried, point))
+	elif storage.lid != null:
+		storage.turn_lid.rpc(false)
+
+# It has the same order as use_storage
+func get_storage_text() -> String:
+	var storage = get_storage()
+	var body = STORAGE_RAY.get_collider()
+	if not storage.is_open:
+		return "PRESS (E) TO OPEN " + storage.title.to_upper()
+	if body.is_in_group("Part") and not has_big_part():
+		return "PRESS (E) TO TAKE"
+	if carried != null and not body.is_in_group("Lid"):
+		return "PRESS (E) TO PUT IN " + storage.title.to_upper() if storage.has_room_for(carried) else "NO ROOM FOR IT"
+	return "PRESS (E) TO CLOSE " + storage.title.to_upper() if storage.lid != null else ""
+
+@rpc("any_peer", "call_local")
+func ask_to_store(storage_path : NodePath, place : Transform3D):
+	if carried != null and get_node(storage_path).has_room_for(carried):
+		store.rpc(storage_path, place)
+
+@rpc("any_peer", "call_local")
+func store(storage_path : NodePath, place : Transform3D):
+	if cables != null:
+		cables.remove()
+	carried.store(get_node(storage_path), place)
+	lose_carried()
+	INVENTORY_BAR.pop_up()
 
 # ---- Cables between two batteries ----
 
-# The vehicle with the battery you look at. It is null if you can't reach the battery
+func has_cables() -> bool:
+	return carried != null and carried.type == "Cables"
+
+# The vehicle with the battery you look at. It is null if you can't reach the battery, or if you have no cables for it
 func get_battery_car() -> RigidBody3D:
 	var vehicle = get_vehicle()
-	if vehicle == null or driving or is_down or is_tazed or caught_by != null or _held_door != null:
+	if vehicle == null or not can_use_hands():
+		return null
+	if vehicle.cables == null and not has_cables():
 		return null
 	var battery = vehicle.PARTS.get_open_battery()
 	if battery == null:
@@ -418,10 +552,12 @@ func get_battery_car() -> RigidBody3D:
 @rpc("any_peer", "call_local")
 func ask_to_use_cables(car_path : NodePath):
 	var vehicle = get_node(car_path)
-	if vehicle.PARTS.get_open_battery() == null or carried != null:
+	if vehicle.PARTS.get_open_battery() == null:
 		return
 	if vehicle.cables != null:
 		vehicle.remove_cables.rpc()
+	elif not has_cables():
+		return
 	elif cables != null:
 		connect_cables.rpc(car_path)
 	else:
@@ -444,7 +580,7 @@ func get_cables_text(vehicle : RigidBody3D) -> String:
 		return "PRESS (E) TO REMOVE CABLES"
 	if cables != null:
 		return "PRESS (E) TO CONNECT CABLES"
-	return "PRESS (E) TO TAKE CABLES"
+	return "PRESS (E) TO USE CABLES"
 
 # Everything that hurts the player calls this
 func take_damage(damage : float):
@@ -456,9 +592,9 @@ func take_damage(damage : float):
 @rpc("call_local")
 func die():
 	let_go_of_door()
-	drop_part()
 	if driving:
 		fly_out_of_car(car.linear_velocity)
+	drop_everything() # After you are out, so it doesn't fall inside the car
 	if is_multiplayer_authority():
 		DEATH_SCREEN.show()
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -479,6 +615,7 @@ func respawn(spot : int, vehicle_type : int, color : Color):
 		MAP.add_garage_vehicle(spot, vehicle_type, color)
 
 	health = MAX_HEALTH
+	BODY.show()
 	stand_up()
 	_lying = 0.0
 	velocity = Vector3.ZERO
@@ -592,10 +729,11 @@ func kneel(delta : float):
 	velocity = velocity.move_toward(Vector3(0, velocity.y, 0), ACCELERATION * delta)
 	move_and_slide()
 
-# The policeman calls this on everyone's computer when he grabs you
+# The policeman and the Thin One call this on everyone's computer when they grab you
 func get_caught(policeman : CharacterBody3D):
 	let_go_of_door()
-	drop_part()
+	if has_big_part(): # You keep the small things in your hand
+		drop_part()
 	if driving:
 		leave_car()
 	if _is_crouching:
@@ -606,23 +744,54 @@ func get_caught(policeman : CharacterBody3D):
 	velocity = Vector3.ZERO
 	caught_by = policeman
 
-# He lets go when you are dead, and you fall over backwards
+# His ribs closed around you, so there is no body left until you respawn
+func get_eaten():
+	health = 0.0
+	get_released()
+	BODY.hide()
+
+# He lets go when you are dead, or when a car hits him, and you fall over backwards
 func get_released():
-	health = 0.0 # The host can be a tiny bit ahead of you
 	caught_by = null
+	scale = Vector3.ONE
 	global_position += Vector3.UP * 0.3
 	fall_down(global_basis.z * 2)
 
-# You hang in his hands, and can only look into his mouth
+# You hang in his hands, and can't look away
 func hang(delta : float):
 	global_position = global_position.lerp(caught_by.get_hold_position(), 12 * delta)
 	rotation = Vector3(0, caught_by.rotation.y + PI, 0)
+	scale = Vector3.ONE * caught_by.get_victim_size()
 
-	var direction = CAMERA.global_position.direction_to(caught_by.get_mouth_position())
+	var direction = CAMERA.global_position.direction_to(caught_by.get_look_position())
 	_relative_yaw = lerp_angle(_relative_yaw, atan2(-direction.x, -direction.z), 12 * delta)
 	_relative_pitch = lerp_angle(_relative_pitch, asin(direction.y), 12 * delta)
 	CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0)
 	CAMERA.rotation.x = 0
+
+# He holds your feet, and your head slides along the ground behind them
+func be_dragged(delta : float):
+	var feet = caught_by.get_hand_position()
+	var head = feet - caught_by.global_basis.z * 1.5
+	head.y = MAP.get_ground_point(Vector2(head.x, head.z)).y + 0.25
+	var up_body = feet.direction_to(head)
+
+	global_position = global_position.lerp(feet, 12 * delta)
+	global_basis = Basis.looking_at(Vector3.UP.slide(up_body), up_body) # You lie on your back
+
+	if caught_by.is_grabbing(): # First you only see him. When he drags you, you can look around
+		_relative_yaw = lerp_angle(_relative_yaw, caught_by.rotation.y + PI, 12 * delta)
+		_relative_pitch = lerp_angle(_relative_pitch, deg_to_rad(40), 12 * delta)
+	CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0)
+	CAMERA.rotation.x = 0
+	CAMERA.position = CAMERA_POSITION.global_basis.inverse() * Vector3.UP * 0.2 # You lift your head a bit, so you see your body
+
+# Light hit him, or you are dead, so he lets go of your feet
+func get_dropped():
+	var up_body = -caught_by.global_basis.z
+	caught_by = null
+	fall_down(up_body)
+	network_position = global_position
 
 # Bounces you off to the side of the tree, so you keep going into the forest instead of straight back
 func bounce(old_velocity : Vector3):
@@ -638,6 +807,8 @@ func bounce(old_velocity : Vector3):
 func can_interact() -> bool:
 	if is_down or is_tazed or caught_by != null or is_reading or RAYCAST_VISION.is_colliding() == false:
 		return false
+	if has_big_part() or is_storage_closest():
+		return false
 
 	var body = RAYCAST_VISION.get_collider()
 	if body.is_in_group("Part"):
@@ -651,7 +822,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 		
-	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and caught_by == null:
+	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and (caught_by == null or is_dragged):
 		if event is InputEventMouseMotion:
 			_relative_yaw -= event.relative.x * sensitivity
 			_relative_pitch -= event.relative.y * sensitivity
@@ -661,12 +832,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				CAMERA_POSITION.global_rotation.y = _relative_yaw
 				CAMERA_POSITION.global_rotation.x = _relative_pitch
 			else:
-				_relative_yaw = clamp(_relative_yaw, deg_to_rad(-90), deg_to_rad(90))
+				_relative_yaw = clamp(_relative_yaw, deg_to_rad(-MAX_LOOK_BACK), deg_to_rad(MAX_LOOK_BACK))
 			
 			
 			
 
 func _physics_process(delta: float) -> void:
+	if not is_multiplayer_authority():
+		follow_network(delta)
+		return
+
 	if is_dead and caught_by == null and not DEATH_SCREEN.visible: # The policeman lets go of you first
 		die.rpc()
 	hold_door(delta)
@@ -683,6 +858,8 @@ func _physics_process(delta: float) -> void:
 
 	if is_down:
 		lie_down(delta)
+	elif is_dragged:
+		be_dragged(delta)
 	elif caught_by != null:
 		hang(delta)
 	elif is_tazed:
@@ -812,15 +989,19 @@ func update_interact_text():
 		INTERACT_TEXT.text = BOOK.help_text
 		return
 
-	if carried != null:
-		INTERACT_TEXT.visible = true
-		INTERACT_TEXT.text = "PRESS (E) TO DROP" if _place == null else "HOLD (E)"
+	INTERACT_TEXT.visible = true
+	if _place != null:
+		INTERACT_TEXT.text = "HOLD (E)"
 		return
-
 	var battery_car = get_battery_car()
-	if battery_car != null or cables != null:
-		INTERACT_TEXT.visible = true
-		INTERACT_TEXT.text = "PRESS (E) TO DROP" if battery_car == null else get_cables_text(battery_car)
+	if battery_car != null:
+		INTERACT_TEXT.text = get_cables_text(battery_car)
+		return
+	if not can_interact() and get_storage() != null:
+		INTERACT_TEXT.text = get_storage_text()
+		return
+	if has_big_part() or cables != null:
+		INTERACT_TEXT.text = "PRESS (G) TO DROP"
 		return
 
 	INTERACT_TEXT.visible = _held_door == null and can_interact()

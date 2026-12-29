@@ -3,18 +3,22 @@ extends CharacterBody3D
 # One of the two dead policemen in the police car. This is what they do:
 # 1: They sit in the car, and drive slowly around
 # 2: The EMP killed a car, so they drive to it
-# 3: They get out, walk to it and look inside. Each of them takes one side. If he sees a player on the way, he does 5c
-# 4: If someone sits there, he pulls them out, and holds them until they are dead. If not, he looks around for them
+# 3: They get out, walk to it and look inside. Each of them takes one side, and the one
+#    furthest away runs until they can walk together. If he sees a player on the way, he does 5c
+# 4: If someone sits there, he pulls them out. Then his ribcage opens, and spider legs come out and pull them in.
+#    It takes 10 seconds, and they die when the ribs close. If nobody sits there, he looks around for them
 # 5a: After a kill he turns human again, and walks back to the police car
 # 5b: If he sees nobody, he walks back to the police car
-# 5c: If he sees a player, he runs after them until they are out of reach.
+# 5c: If he sees a player, he runs after them until they are far away, or have been hidden for a while.
 #     When he is close enough, he fires his tazer. Then the player is paralyzed, and he walks calmly over to grab them.
 #     If the player drives, it kills the battery in the car instead, so it stops
 # 6: If the police car is stolen, they walk along the road and inspect every car that stands still.
 #    They guard an empty car for a while, and if they find the police car, they take it back
+# When they walk or wait, they turn their heads all the time. In 5 and 6 they also stop sometimes and look behind them.
+# A car can knock them over. If he held a player, he lets go of them
 # PoliceCar.gd does 1 and 2, and finds the way in 6. The host decides everything, and change_state tells the others
 
-enum {SIT, GET_OUT, WALK, LOOK, GRAB, OPEN, KILL, CLOSE, LOOK_AROUND, RUN, RETURN, WAIT, GET_IN, ON_FOOT, GUARD, TAZE, COLLECT}
+enum {SIT, GET_OUT, WALK, LOOK, GRAB, KILL, CLOSE, LOOK_AROUND, RUN, RETURN, WAIT, GET_IN, ON_FOOT, GUARD, TAZE, COLLECT, KNOCKED_OVER, GET_UP}
 
 # The text above his head. The two texts for SIT and RETURN are in get_state_text
 const TEXTS = {
@@ -22,7 +26,6 @@ const TEXTS = {
 	WALK: "3: Walking to the car",
 	LOOK: "3: Looking into the car",
 	GRAB: "4: Grabbing the player",
-	OPEN: "4: Transforming",
 	KILL: "4: Killing the player",
 	CLOSE: "5a: Turning human again",
 	LOOK_AROUND: "4: Looking around",
@@ -33,6 +36,8 @@ const TEXTS = {
 	GUARD: "6: Guarding the car",
 	TAZE: "5c: Aiming the tazer",
 	COLLECT: "5c: Collecting the player",
+	KNOCKED_OVER: "Knocked over",
+	GET_UP: "Getting up",
 }
 
 const DOOR_TIME = 1.0 # Seconds it takes to get in or out of the car
@@ -43,23 +48,34 @@ const GUARD_CORNERS = [Vector3(-2, 0, -3.5), Vector3(2, 0, -3.5), Vector3(2, 0, 
 const LOOK_TIME = 4.0 # The rest of the times are how long the animations are
 const GRAB_TIME = 1.8
 const PULL_TIME = 0.6 # When in the grab he has hold of the player
-const OPEN_TIME = 1.6
-const KILL_TIME = 2.0 # The shortest time he holds a player who is almost dead
+const KILL_TIME = 10.0 # The player dies when it is over. Before that, a car can still save them
+const CLOSE_TIME = 1.6
+
+const HEAD_TURN = 70.0 # How many degrees he turns his head to each side
+const HEAD_SPEED = 1.3 # Higher means he turns it faster
+const LOOK_BACK_TIME = 2.0 # Seconds he stops and looks behind him
+
+const KNOCK_OVER_SPEED = 5.5 # A slower car just pushes him. It is the same for the players
+const HIT_UP_SPEED = 4.0 # How fast he flies up
+const SLIDE_BRAKE = 12.0 # How fast he stops sliding on the ground
+const LIE_TIME = 2.0 # Seconds he lies still
+const GET_UP_TIME = 1.5
 
 const CAR_ROOM = 3.2 # How far from the middle of a car he has to be to walk around the end of it
 const STUCK_TIME = 15.0
 const TURN_SPEED = 4.0
 const WALK_ANIMATION_SPEED = 0.6 # The walk animation fits this speed
 const RUN_ANIMATION_SPEED = 5.0
+const CATCH_UP_DISTANCE = 1.5 # He runs when he is this many meters behind the other policeman
 const NETWORK_SMOOTHING = 10.0
 
 @export var show_state : bool = true # Turn it off to hide the text above his head
 @export var walk_speed : float = 1.35
 @export var run_speed : float = 4.0 # The player walks 3.5 and sprints 6.5
-@export var view_distance : float = 15.0 # How far away he can spot a player
-@export var view_angle : float = 90.0
-@export var lose_distance : float = 16.0 # Get further away than this, and he gives up
-@export var damage : float = 10.0 # HP the player loses each second he holds them
+@export var view_distance : float = 25.0 # How far away he can spot a player
+@export var view_angle : float = 100.0 # It follows his head
+@export var lose_distance : float = 30.0 # Get further away than this, and he gives up
+@export var lose_time : float = 5.0 # The same if he hasn't seen you for this many seconds
 @export var tazer_range : float = 4.0 # He stops and aims when you are this close
 @export var tazer_length : float = 7.0 # How far it reaches when he fires. You can sprint away in time, but not walk
 @export var tazer_car_range : float = 10.0 # The same for cars and the Vespa, both when he aims and when he fires
@@ -74,11 +90,19 @@ var _car : RigidBody3D # The car he is walking to
 var _door : StaticBody3D # The door in that car he looks through
 var _victim : CharacterBody3D # The player he is running after or killing
 var _corner : int = 0 # The corner of the car he walks to while he guards it
+var _unseen_time : float = 0.0 # Seconds since he saw the player he runs after
+var _look_back_timer : float = 0.0 # Seconds until he looks behind him. Below 0 while he does it
+var _behind : Vector3 # The place he looks at then
+var _head_yaw : float = 0.0 # How far his head is turned. More than 0 is to the left
+var _hit_by : RigidBody3D # The car that knocked him over
 var _tazer_timer : float = 0.0 # Seconds until he can fire again
 var _has_killed : bool = false # Since he got out of the police car
 var _wall_time : float = 0.0 # Above 0 while he follows the side of something that is in the way
 var _wall_direction : Vector3
+var _wall_side : float = 1.0 # Which way around it he goes, 1 or -1
+var _is_catching_up : bool = false # He runs, because the other policeman is closer to the car
 var _old_position : Vector3 # Where he was in the last frame
+var _speed : float = 0.0 # How fast he moves. It is smoothed, so the animation doesn't flicker
 var _stuck_time : float = 0.0 # Seconds since he got any closer to the door
 var _closest : float = INF # The closest he has been to it
 
@@ -101,8 +125,7 @@ func _ready():
 	MAP_MARKER.view_angle = view_angle
 	change_state(SIT)
 	STATE_TEXT.visible = show_state
-	for man in police_car._policemen: # So they don't block the way for each other
-		add_collision_exception_with(man)
+	ANIMATION.mixer_applied.connect(turn_head)
 
 # The host calls this
 func inspect(car : RigidBody3D):
@@ -121,17 +144,20 @@ func change_state(new_state : int):
 	_time = 0.0
 	_closest = INF
 	_stuck_time = 0.0
+	_is_catching_up = false
+	_look_back_timer = randf_range(4, 8)
 	COLLISION.disabled = state in [SIT, GET_OUT, GET_IN]
 	MAP_MARKER.visible = not state in [SIT, GET_OUT, GET_IN] # The police car has its own marker
 
-	# He is split open while he kills
-	var is_open = state in [OPEN, KILL, CLOSE]
+	# This model can open its ribcage
+	var is_open = state in [KILL, CLOSE]
 	MODEL.visible = not is_open
 	OPENED_MODEL.visible = is_open
 
 	TAZER.visible = state in [RUN, TAZE, COLLECT]
-	if state == RUN: # It isn't fired yet
-		TAZER.remove_wire()
+	if state == RUN:
+		_unseen_time = 0.0
+		TAZER.remove_wire() # It isn't fired yet
 
 	# The car door is open while he climbs through it
 	var car_door = own_door.get_parent()
@@ -145,15 +171,13 @@ func change_state(new_state : int):
 		GET_OUT:
 			ANIMATION.play("Idle", DOOR_TIME)
 			_has_killed = false
-		LOOK_AROUND, WAIT:
+		LOOK_AROUND, WAIT, GET_UP:
 			ANIMATION.play("Idle", 0.5)
-		WALK, RETURN, ON_FOOT, COLLECT:
-			ANIMATION.play("Walk", 0.5, walk_speed / WALK_ANIMATION_SPEED)
-		GUARD: # One of them stands still, and the other one walks around the car
-			if own_door.is_in_group("Driver"):
-				ANIMATION.play("Idle", 0.5)
-			else:
-				ANIMATION.play("Walk", 0.5, walk_speed / WALK_ANIMATION_SPEED)
+		KNOCKED_OVER:
+			ANIMATION.play("Idle", 0.1)
+			if _victim != null and _victim.caught_by == self:
+				_victim.get_released()
+			_victim = null
 		RUN:
 			ANIMATION.play("Run", 0.3, run_speed / RUN_ANIMATION_SPEED)
 		TAZE:
@@ -163,17 +187,15 @@ func change_state(new_state : int):
 			ANIMATION.play("Look", 0.3)
 		GRAB:
 			ANIMATION.play("Grab", 0.1)
-		OPEN:
-			OPENED_MODEL.open() # His hat falls off
-			HAT.hide()
 		KILL:
-			OPENED_ANIMATION.play("Hold", 0.3)
-			_has_killed = true
+			OPENED_MODEL.kill() # His hat falls off
+			HAT.hide()
 		CLOSE:
 			if _victim != null:
-				_victim.get_released()
+				_victim.get_eaten()
 				_victim = null
-			OPENED_ANIMATION.play_backwards("Open")
+				_has_killed = true
+			OPENED_ANIMATION.play("Close")
 
 func get_state_text() -> String:
 	if state == SIT:
@@ -187,21 +209,34 @@ func _physics_process(delta: float) -> void:
 	STATE_TEXT.text = get_state_text()
 	if not is_instance_valid(_victim): # The player left the game
 		_victim = null
-	if state == KILL and _victim != null:
-		_victim.take_damage(damage * delta)
 
 	if state in [SIT, GET_OUT, GET_IN]:
 		climb()
 	elif multiplayer.is_server():
 		act(delta)
-	else: # The position only comes 20 times a second, so he glides towards it
+		move_and_slide()
+	else: # The position only comes 20 times a second. In between, he keeps moving with the same speed, and glides towards it
+		network_position += velocity * delta
 		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
 		rotation.y = lerp_angle(rotation.y, network_yaw, NETWORK_SMOOTHING * delta)
 
-	if state == ON_FOOT:
-		var is_walking = global_position.distance_to(_old_position) > 0.3 * delta
-		ANIMATION.play("Walk" if is_walking else "Idle", 0.5, walk_speed / WALK_ANIMATION_SPEED if is_walking else 1.0)
+	if not state in [SIT, GET_OUT, GET_IN]: # Not exactly 90 degrees, because then Godot can't tell which way he points
+		rotation.x = deg_to_rad(-89) * get_lying()
+	if state in [WALK, RETURN, ON_FOOT, COLLECT, GUARD]: # He also stands still sometimes
+		_speed = lerp(_speed, global_position.distance_to(_old_position) / delta, 5 * delta)
+		if _speed > 2.5: # He catches up with the other policeman
+			ANIMATION.play("Run", 0.3, run_speed / RUN_ANIMATION_SPEED)
+		elif _speed > 0.3:
+			ANIMATION.play("Walk", 0.5, walk_speed / WALK_ANIMATION_SPEED)
+		else:
+			ANIMATION.play("Idle", 0.5)
 	_old_position = global_position
+
+	var wanted_yaw = 0.0
+	if state in [WALK, RETURN, ON_FOOT, GUARD, WAIT, LOOK_AROUND]:
+		wanted_yaw = sin(_time * HEAD_SPEED) * deg_to_rad(HEAD_TURN)
+	_head_yaw = lerp(_head_yaw, wanted_yaw, 5 * delta)
+	MAP_MARKER.rotation.y = _head_yaw
 
 	if multiplayer.is_server():
 		network_position = global_position
@@ -229,11 +264,18 @@ func climb():
 # What he does on foot. Only the host runs this
 func act(delta : float):
 	_tazer_timer -= delta
+	if state in [KNOCKED_OVER, GET_UP]:
+		lie_down(delta)
+		return
+
+	velocity = Vector3(0, min(velocity.y, 0) - 9.8 * delta, 0) # He stands still, unless he calls move() below
+	if state in [RETURN, ON_FOOT] and is_looking_back(delta):
+		return
 	match state:
 		WALK:
 			if _car.linear_velocity.length() > 2: # It drives away
 				go_home()
-			elif walk_to(get_outside(_door), delta):
+			elif walk_to(get_outside(_door), delta, get_walk_speed()):
 				change_state.rpc(LOOK)
 			else:
 				run_after_player()
@@ -248,7 +290,7 @@ func act(delta : float):
 			elif _victim.caught_by == self:
 				turn_from_car(delta)
 				if _time > GRAB_TIME:
-					change_state.rpc(OPEN)
+					change_state.rpc(KILL)
 			else:
 				turn_to(_victim.global_position, delta)
 				if _time > PULL_TIME:
@@ -259,15 +301,12 @@ func act(delta : float):
 						catch_player.rpc(_victim.get_path())
 					else: # The player got away in the last moment
 						change_state.rpc(LOOK_AROUND)
-		OPEN:
-			turn_from_car(delta)
-			if _time > OPEN_TIME:
-				change_state.rpc(KILL)
 		KILL:
-			if _victim == null or (_victim.is_dead and _time > KILL_TIME):
+			turn_from_car(delta)
+			if _victim == null or _time > KILL_TIME:
 				change_state.rpc(CLOSE)
 		CLOSE:
-			if _time > OPEN_TIME:
+			if _time > CLOSE_TIME:
 				go_home()
 		LOOK_AROUND:
 			rotate_y(TAU / LOOK_AROUND_TIME * delta)
@@ -278,8 +317,13 @@ func act(delta : float):
 				else:
 					go_home()
 		RUN:
-			if _victim == null or _victim.is_dead or _victim.caught_by != null or global_position.distance_to(_victim.global_position) > lose_distance:
+			if _victim == null or _victim.is_dead or _victim.caught_by != null:
 				go_home()
+				return
+			_unseen_time = 0.0 if can_see(_victim) else _unseen_time + delta
+			if _unseen_time > lose_time or global_position.distance_to(_victim.global_position) > lose_distance:
+				_car = police_car # So he goes home after he has looked around
+				change_state.rpc(LOOK_AROUND)
 			elif is_in_reach(_victim) and not drives_fast(_victim):
 				change_state.rpc(GRAB)
 			elif can_not_escape(_victim): # The other policeman hit them
@@ -311,9 +355,10 @@ func act(delta : float):
 		RETURN:
 			if police_car.is_stolen or walk_to(get_outside(_door), delta):
 				change_state.rpc(WAIT)
-		WAIT:
-			if police_car.is_stolen:
+			else:
 				run_after_player()
+		WAIT:
+			run_after_player()
 		ON_FOOT:
 			if not police_car.are_policemen(ON_FOOT): # The other one saw a player, so he waits until he is done
 				change_state.rpc(WAIT)
@@ -345,6 +390,64 @@ func run_after_player():
 	_victim = find_player()
 	if _victim != null:
 		change_state.rpc(RUN)
+
+# Every few seconds he stops and turns around. Returns true while he does it
+func is_looking_back(delta : float) -> bool:
+	_look_back_timer -= delta
+	if _look_back_timer > 0:
+		_behind = global_position + global_basis.z * 10
+		return false
+	if _look_back_timer < -LOOK_BACK_TIME:
+		_look_back_timer = randf_range(4, 8)
+	turn_to(_behind, delta)
+	run_after_player()
+	return true
+
+# Turns the head after the animation has placed it
+func turn_head():
+	var skeleton = MODEL.get_node("Armature/Skeleton3D")
+	var bone = skeleton.find_bone("Head")
+	var pose = skeleton.get_bone_pose_rotation(bone)
+	skeleton.set_bone_pose_rotation(bone, pose * Quaternion(Vector3.UP, _head_yaw))
+
+# ---- Hit by a car ----
+
+# The car calls this when it drives into him, just like it does with the players. Only the host decides if it knocks him over
+func hit_by_car(car : RigidBody3D):
+	var hit_velocity = car.linear_velocity
+	if not multiplayer.is_server() or state in [KNOCKED_OVER, GET_UP] or hit_velocity.length() < KNOCK_OVER_SPEED:
+		return
+	if car.driver == police_car.POLICE: # Other policemen drive around him
+		return
+
+	_hit_by = car
+	add_collision_exception_with(_hit_by)
+	change_state.rpc(KNOCKED_OVER)
+	velocity = Vector3(hit_velocity.x, HIT_UP_SPEED, hit_velocity.z)
+	rotation = Vector3(deg_to_rad(-89), atan2(-velocity.x, -velocity.z), 0)
+	# The position is at the feet, so move it up and back to get the stomach in front of the car
+	global_position += Vector3.UP - hit_velocity.normalized()
+
+# He flies and slides along the ground, lies still for a while, and then gets up and looks around
+func lie_down(delta : float):
+	velocity += get_gravity() * delta
+	if is_on_floor():
+		velocity = velocity.move_toward(Vector3(0, velocity.y, 0), SLIDE_BRAKE * delta)
+
+	if state == GET_UP and _time > GET_UP_TIME:
+		remove_collision_exception_with(_hit_by)
+		change_state.rpc(LOOK_AROUND)
+	elif state == KNOCKED_OVER:
+		if velocity.length() > 0.5:
+			_time = 0.0
+		elif _time > LIE_TIME:
+			change_state.rpc(GET_UP)
+
+# 1 is flat on the stomach, and 0 is standing
+func get_lying() -> float:
+	if state == KNOCKED_OVER:
+		return 1.0
+	return max(1.0 - _time / GET_UP_TIME, 0.0) if state == GET_UP else 0.0
 
 # ---- Doors and people ----
 
@@ -385,7 +488,8 @@ func find_player() -> CharacterBody3D:
 		if drives_fast(player) and not can_taze(player, tazer_range):
 			continue
 		var way = player.global_position - global_position
-		var is_in_front = (-global_basis.z).angle_to(way) < deg_to_rad(view_angle / 2)
+		var looks_at = (-global_basis.z).rotated(Vector3.UP, _head_yaw)
+		var is_in_front = looks_at.angle_to(way) < deg_to_rad(view_angle / 2)
 		if is_in_front and way.length() < view_distance and can_see(player):
 			return player
 	return null
@@ -394,12 +498,10 @@ func can_see(player : CharacterBody3D) -> bool:
 	return not is_blocked(player.CAMERA.global_position, 1.7, player.car)
 
 # If there is a tree, a car or the ground between him and the point. The height is where on his body he looks from.
-# The policemen don't block the view, and neither does the car the player sits in
+# The car the player sits in doesn't block the view
 func is_blocked(point : Vector3, height : float, players_car : RigidBody3D = null) -> bool:
 	var from = global_position + Vector3.UP * height
-	var ignored = police_car._policemen.map(func(man): return man.get_rid())
-	if players_car != null:
-		ignored.append(players_car.get_rid())
+	var ignored = [players_car.get_rid()] if players_car != null else []
 	var ray = PhysicsRayQueryParameters3D.create(from, point, 1, ignored)
 	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
@@ -434,24 +536,35 @@ func catch_player(player_path : NodePath):
 	_victim = get_node(player_path)
 	_victim.get_caught(self)
 
-# Where the player hangs. He holds them around the chest, which is 1.24 meters above their feet
+# Where the player hangs. He holds them around the chest, which is 1.24 meters above their feet.
+# In the kill animation, the chest follows a bone called Victim, all the way into his ribcage
 func get_hold_position() -> Vector3:
+	if state == KILL:
+		return get_bone_position("Victim") + Vector3.DOWN * 1.24 * get_victim_size()
 	var hands = (get_bone_position("Hand_L") + get_bone_position("Hand_R")) / 2
 	var hold_position = hands - global_basis.z * 0.12 + Vector3.DOWN * 1.24
 	hold_position.y = max(hold_position.y, global_position.y) # Not under the ground
 	return hold_position
 
-func get_mouth_position() -> Vector3:
-	return get_bone_position("Neck")
+# The ribcage is smaller than a player, so they are crushed on the way in. 1 is the normal size
+func get_victim_size() -> float:
+	return get_bone("Victim").basis.get_scale().y if state == KILL else 1.0
+
+# What the player is forced to look at. In the kill animation it is a bone called View
+func get_look_position() -> Vector3:
+	return get_bone_position("View" if state == KILL else "Neck")
 
 func get_bone_position(bone : String) -> Vector3:
+	return get_bone(bone).origin
+
+func get_bone(bone : String) -> Transform3D:
 	var skeleton = (OPENED_MODEL if OPENED_MODEL.visible else MODEL).get_node("Armature/Skeleton3D")
-	return skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))
 
 # ---- Moving ----
 
 # Returns true when he is there
-func walk_to(goal : Vector3, delta : float) -> bool:
+func walk_to(goal : Vector3, delta : float, speed : float = walk_speed) -> bool:
 	var way = goal - global_position
 	way.y = 0
 	if way.length() < 0.3 or (is_on_wall() and way.length() < 1.0):
@@ -468,26 +581,44 @@ func walk_to(goal : Vector3, delta : float) -> bool:
 			if collision.get_normal().y < 0.5: # Not the ground
 				add_collision_exception_with(collision.get_collider())
 
-	move(get_way_around_car(goal) - global_position, walk_speed, delta)
+	move(get_way_around_car(goal) - global_position, speed, delta)
 	return false
+
+# The one furthest away runs until he is next to the other one, so they look into the car at the same time
+func get_walk_speed() -> float:
+	for man in police_car._policemen:
+		if man != self and man.state in [WALK, LOOK]:
+			var behind = get_distance_left() - man.get_distance_left()
+			if behind > CATCH_UP_DISTANCE:
+				_is_catching_up = true
+			elif behind < 0.2:
+				_is_catching_up = false
+	return run_speed if _is_catching_up else walk_speed
+
+# How far he has to walk to get to the door, also when he has to go around the car
+func get_distance_left() -> float:
+	var goal = get_outside(_door)
+	var corner = get_way_around_car(goal)
+	return global_position.distance_to(corner) + corner.distance_to(goal)
 
 func move(direction : Vector3, speed : float, delta : float):
 	direction.y = 0
 	direction = direction.normalized()
 
-	# If something is in the way, he follows the side of it until he can walk past it. Each of them goes around on his own side
+	# If something is in the way, he follows the side of it until he can walk past it. He takes the shortest way around
 	_wall_time -= delta
 	if is_on_wall():
+		if _wall_time <= 0: # He just walked into it
+			_wall_side = 1.0 if get_wall_normal().signed_angle_to(direction, Vector3.UP) > 0 else -1.0
 		_wall_time = 0.7
-		_wall_direction = get_wall_normal().rotated(Vector3.UP, deg_to_rad(-80 if own_door.is_in_group("Driver") else 80))
+		_wall_direction = get_wall_normal().rotated(Vector3.UP, deg_to_rad(80 * _wall_side))
 	elif _wall_time > 0 and is_blocked(global_position + Vector3.UP * 0.8 + direction * 2.5, 0.8):
 		_wall_time = 0.7
 	if _wall_time > 0:
 		direction = _wall_direction
 
 	turn_to(global_position + direction, delta)
-	velocity = direction * speed + Vector3.UP * (min(velocity.y, 0) - 9.8 * delta)
-	move_and_slide()
+	velocity = direction * speed + Vector3.UP * velocity.y
 
 # If the door is on the other side of the car, he first walks to a corner of the car
 func get_way_around_car(goal : Vector3) -> Vector3:

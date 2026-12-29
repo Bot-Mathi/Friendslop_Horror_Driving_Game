@@ -1,0 +1,346 @@
+extends CharacterBody3D
+
+# The Thin One. He looks like one of the pines, and only light can stop him. This is what he does:
+# 1: TREE. He stands still and looks like a tree. If a player without light comes close, he starts to stalk them
+# 2: STALK. He creeps towards the player, but only while nobody looks at him. If someone does, he is a tree again
+# 3: FLINCH. Light hits him, so he covers his face and backs away. After a while he tries again from another side
+# 4: GRAB. He is close enough, so he stretches out his long arm and takes the player, also out of a dark car
+# 5: DRAG. He pulls the player away from the road, and they slowly lose health. Light makes him let go
+# 6: FLEE. He runs into the dark, and becomes a tree far away
+# He stays off the road, unless he can take someone in a car without lights.
+# Every light he is afraid of is in the group "Light". The host decides everything, and change_state tells the others
+
+enum {TREE, STALK, FLINCH, GRAB, DRAG, FLEE}
+
+# The text next to him on the minimap
+const TEXTS = {
+	TREE: "1: Tree",
+	STALK: "2: Stalking",
+	FLINCH: "3: Afraid of the light",
+	GRAB: "4: Grabbing",
+	DRAG: "5: Dragging",
+	FLEE: "6: Fleeing",
+}
+
+const CHECK_TIME = 0.1 # Seconds between each time he checks if he is in the light, and if someone looks at him
+const TREE_TIME = 1.0 # The shortest time he is a tree
+const FLINCH_TIME = 5.0 # Seconds without light before he tries again
+const REACH_TIME = 1.5 # Seconds from he stretches out his arm until he has you
+const GRAB_TIME = 1.2 # How long the "Grab" animation is
+const FLEE_TIME = 4.0
+
+const BODY_HEIGHTS = [0.5, 1.7, 3.2] # The legs, the stomach and the head. The light only has to hit one of them
+const VIEW_ANGLE = 55.0 # How many degrees from the middle of the screen a player can see him
+const VIEW_DISTANCE = 45.0 # Further away, the fog hides him
+const LIGHT_DISTANCE = 25.0 # The headlights reach further, but there they are too weak to scare him
+const OWN_LIGHT_DISTANCE = 1.5 # A light this close to a player is one they hold in their hand
+
+const CREEP_ANIMATION_SPEED = 1.0 # The animations fit these speeds
+const DRAG_ANIMATION_SPEED = 1.4
+const TURN_SPEED = 4.0
+const NETWORK_SMOOTHING = 10.0
+
+@export var hunt_distance : float = 20.0 # How close you have to be before he stalks you
+@export var creep_speed : float = 1.5 # The player walks 3.5, and 1.8 when crouching
+@export var back_away_speed : float = 1.0
+@export var drag_speed : float = 1.4
+@export var flee_speed : float = 3.5
+@export var reach : float = 2.0 # How close he has to be to grab you
+@export var damage : float = 5.0 # HP the player loses each second he drags them
+
+var state : int = TREE
+var _time : float = 0.0 # Seconds since the state changed
+var _victim : CharacterBody3D # The player he stalks or drags
+var _door : Node3D # The car door he pulls the player out through
+var _check_timer : float = 0.0
+var _is_lit : bool = false
+var _is_seen : bool = false
+var _away : Vector3 = Vector3.FORWARD # The way he goes to get away from the light or the road
+var _wall_time : float = 0.0 # Above 0 while he walks around something that is in the way
+var _wall_direction : Vector3
+var _wall_side : float = 1.0 # Which way around it he goes, 1 or -1
+
+var network_position : Vector3 # The Synchronizer node sends these to everyone
+var network_yaw : float
+
+@onready var ANIMATION = $Thin_One/AnimationPlayer
+@onready var SKELETON = $Thin_One/Armature/Skeleton3D
+@onready var MAP_MARKER = $MapMarker
+@onready var FOREST = get_parent() # PlaceThinOnes.gd
+@onready var PLAYERS = $"../../Players"
+
+func _ready():
+	network_position = global_position
+	network_yaw = rotation.y
+	MAP_MARKER.view_distance = hunt_distance
+	change_state(TREE)
+	set_physics_process(false) # He waits until everyone is here
+	Network.everyone_loaded.connect(start)
+
+func start():
+	$Synchronizer.public_visibility = true # Now it can send to the others
+	set_physics_process(true)
+
+# Runs for everyone, so they all see the same animation
+@rpc("call_local")
+func change_state(new_state : int):
+	state = new_state
+	_time = 0.0
+	MAP_MARKER.text = TEXTS[state]
+	if not state in [GRAB, DRAG]:
+		let_go()
+
+	match state:
+		TREE:
+			ANIMATION.play("Tree", 0.2)
+		STALK:
+			ANIMATION.play("Creep", 0.5, creep_speed / CREEP_ANIMATION_SPEED)
+		FLINCH:
+			ANIMATION.play("Flinch", 0.2)
+		GRAB:
+			ANIMATION.play("Reach", 0.3, ANIMATION.get_animation("Reach").length / REACH_TIME)
+		DRAG:
+			ANIMATION.play("Drag", 0.3, drag_speed / DRAG_ANIMATION_SPEED)
+		FLEE:
+			ANIMATION.play("Creep", 0.2, flee_speed / CREEP_ANIMATION_SPEED)
+
+func _physics_process(delta: float) -> void:
+	_time += delta
+	if not is_instance_valid(_victim): # The player left the game
+		_victim = null
+	if state == DRAG and _victim != null:
+		_victim.take_damage(damage * delta)
+	if state == FLINCH and not ANIMATION.is_playing(): # He has covered his face, and now he walks backwards
+		ANIMATION.play("Creep", 0.4, -back_away_speed / CREEP_ANIMATION_SPEED)
+
+	if multiplayer.is_server():
+		check_surroundings(delta)
+		act(delta)
+		move_and_slide()
+		network_position = global_position
+		network_yaw = rotation.y
+	else: # The position only comes 20 times a second. In between, he keeps moving with the same speed, and glides towards it
+		network_position += velocity * delta
+		if global_position.distance_to(network_position) > 5.0:
+			global_position = network_position # He hid somewhere else
+		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
+		rotation.y = lerp_angle(rotation.y, network_yaw, NETWORK_SMOOTHING * delta)
+
+# What he does. Only the host runs this
+func act(delta : float):
+	velocity = Vector3(0, min(velocity.y, 0) - 9.8 * delta, 0) # He stands still, unless he calls move() below
+	if _is_lit and not state in [FLINCH, FLEE]:
+		change_state.rpc(FLEE if has_victim() else FLINCH)
+
+	match state:
+		TREE:
+			_victim = find_victim()
+			if _is_seen or _time < TREE_TIME:
+				return
+			if _victim != null:
+				change_state.rpc(STALK)
+			elif FOREST.is_road(global_position): # The car he was on his way to is gone
+				hide_around(global_position, 10, 30)
+		STALK:
+			_victim = find_victim()
+			if _victim == null or _is_seen:
+				change_state.rpc(TREE)
+			elif is_in_reach(_victim):
+				grab.rpc(_victim.get_path())
+			else:
+				var goal = _victim.global_position
+				if _victim.driving: # Next to their door, so he walks around the car
+					goal = _victim.door.get_parent().get_node("out_of_car_pos").global_position
+				var direction = global_position.direction_to(goal)
+				turn_to(direction, delta)
+				move(direction, creep_speed, delta)
+		FLINCH:
+			if _is_lit:
+				_time = 0.0
+			turn_to(-_away, delta)
+			move(_away, back_away_speed, delta)
+			if _time > FLINCH_TIME:
+				var player = find_victim()
+				if player != null and not _is_seen:
+					hide_around(player.global_position, 12, 18)
+				change_state.rpc(TREE)
+		GRAB:
+			if _victim == null:
+				change_state.rpc(TREE)
+			elif has_victim(): # He turns his back to the forest, so he can walk backwards into it
+				turn_to(-_away, delta)
+				if _time > REACH_TIME + GRAB_TIME:
+					change_state.rpc(DRAG)
+			else:
+				turn_to(global_position.direction_to(_victim.global_position), delta)
+				if _time > REACH_TIME:
+					if is_in_reach(_victim, 0.5) and can_take(_victim):
+						if _victim.driving:
+							_victim.car.lock_handbrake.rpc(true) # Otherwise it could roll away down a hill
+						_away = FOREST.get_way_from_road(global_position)
+						catch_victim.rpc()
+					else: # The player got away in the last moment
+						change_state.rpc(TREE)
+		DRAG:
+			if _victim == null or _victim.is_dead:
+				change_state.rpc(FLEE)
+			else:
+				turn_to(-_away, delta)
+				move(_away, drag_speed, delta)
+		FLEE:
+			turn_to(_away, delta)
+			move(_away, flee_speed, delta)
+			if _time > FLEE_TIME and not _is_seen:
+				hide_around(global_position, 60, 200)
+				change_state.rpc(TREE)
+
+# ---- The player ----
+
+# Also opens the door, if the player sits in a car
+@rpc("call_local")
+func grab(player_path : NodePath):
+	_victim = get_node(player_path)
+	change_state(GRAB)
+	if _victim.driving:
+		_door = _victim.door.get_parent()
+		_victim.car.open_doors.append(_door)
+
+@rpc("call_local")
+func catch_victim():
+	if _victim != null:
+		_victim.get_caught(self)
+		ANIMATION.play("Grab", 0.1)
+
+func let_go():
+	if has_victim():
+		_victim.get_dropped()
+	_victim = null
+	if _door != null:
+		_door.owner.open_doors.erase(_door)
+		_door = null
+
+func has_victim() -> bool:
+	return _victim != null and _victim.caught_by == self
+
+# The player can't look away from his face until he starts to drag them
+func is_grabbing() -> bool:
+	return state == GRAB
+
+# He holds the player's feet with this hand
+func get_hand_position() -> Vector3:
+	return SKELETON.to_global(SKELETON.get_bone_global_pose(SKELETON.find_bone("RightHand")).origin)
+
+# The closest player he can hunt
+func find_victim() -> CharacterBody3D:
+	var closest = null
+	var distance = hunt_distance
+	for player in get_players():
+		var player_distance = global_position.distance_to(player.global_position)
+		if player_distance < distance and can_take(player) and not has_light(player):
+			# He only walks out on the road to get to someone in a car
+			if player.driving or not FOREST.is_road_between(global_position, player.global_position):
+				closest = player
+				distance = player_distance
+	return closest
+
+func get_players() -> Array:
+	return PLAYERS.get_children().filter(func(child): return child is CharacterBody3D) # The waiting screen is also in there
+
+func can_take(player : CharacterBody3D) -> bool:
+	return not player.is_down and not player.is_dead and player.caught_by == null
+
+func is_in_reach(player : CharacterBody3D, extra : float = 0.0) -> bool:
+	var way = player.global_position - global_position
+	return Vector2(way.x, way.z).length() < reach + extra and abs(way.y) < 3.0
+
+# ---- Light and eyes ----
+
+func check_surroundings(delta : float):
+	_check_timer -= delta
+	if _check_timer > 0:
+		return
+	_check_timer = CHECK_TIME
+	_is_seen = is_seen(global_position)
+	_is_lit = false
+	for height in BODY_HEIGHTS:
+		var light = get_light_on(global_position + Vector3.UP * height)
+		if light != null:
+			_is_lit = true
+			_away = light.global_position.direction_to(global_position)
+
+# You are safe in a car with its lights on, with a flashlight in your hand, or under a streetlight
+func has_light(player : CharacterBody3D) -> bool:
+	if player.driving and player.car.is_on("Lights"):
+		return true
+	var chest = player.global_position + Vector3.UP
+	for light in get_tree().get_nodes_in_group("Light"):
+		if light.is_visible_in_tree() and light.global_position.distance_to(chest) < OWN_LIGHT_DISTANCE:
+			return true
+	return get_light_on(chest) != null
+
+# A light that shines on the point. It is null if the point is in the dark
+func get_light_on(point : Vector3) -> Light3D:
+	for light in get_tree().get_nodes_in_group("Light"):
+		var way = point - light.global_position
+		var light_range = light.omni_range if light is OmniLight3D else light.spot_range
+		if way.length() > min(light_range, LIGHT_DISTANCE) or not light.is_visible_in_tree():
+			continue
+		if light is SpotLight3D and way.angle_to(-light.global_basis.z) > deg_to_rad(light.spot_angle):
+			continue
+		if not is_blocked(light.global_position, point):
+			return light
+	return null
+
+# If any player would see him there
+func is_seen(pos : Vector3) -> bool:
+	var head = pos + Vector3.UP * BODY_HEIGHTS[-1]
+	for player in get_players():
+		var eyes = player.CAMERA.global_position
+		var looking = Basis.from_euler(Vector3(player._relative_pitch, player._relative_yaw, 0))
+		if player.driving: # In a car they look compared to the seat
+			looking = player.CAMERA.global_basis
+		if player.is_dead or eyes.distance_to(head) > VIEW_DISTANCE:
+			continue
+		if (head - eyes).angle_to(-looking.z) < deg_to_rad(VIEW_ANGLE) and not is_blocked(eyes, head, player.car):
+			return true
+	return false
+
+# If there is a tree, a car or the ground between the points. The car the player sits in doesn't block the view
+func is_blocked(from : Vector3, to : Vector3, players_car : RigidBody3D = null) -> bool:
+	var ignored = [get_rid()]
+	if players_car != null:
+		ignored.append(players_car.get_rid())
+	var ray = PhysicsRayQueryParameters3D.create(from, to, 1, ignored)
+	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+# ---- Moving ----
+
+# Moves him to a dark place in the forest, where nobody sees him. If there is none, he stays where he is
+func hide_around(center : Vector3, min_distance : float, max_distance : float):
+	for i in 100: # Many of the random places don't fit, so try a lot of times
+		var offset = Vector2.from_angle(randf_range(0, TAU)) * randf_range(min_distance, max_distance)
+		var pos = Vector2(center.x, center.z) + offset
+		if not FOREST.is_free(pos):
+			continue
+		var place = FOREST.map.get_ground_point(pos)
+		var is_close = get_players().any(func(player): return player.global_position.distance_to(place) < min_distance - 1)
+		if not is_close and not is_seen(place) and get_light_on(place + Vector3.UP) == null:
+			global_position = place
+			return
+
+# If something is in the way, he follows the side of it for a moment
+func move(direction : Vector3, speed : float, delta : float):
+	direction.y = 0
+	direction = direction.normalized()
+	_wall_time -= delta
+	if is_on_wall():
+		if _wall_time <= 0: # He just walked into it, so he takes the shortest way around
+			_wall_side = 1.0 if get_wall_normal().signed_angle_to(direction, Vector3.UP) > 0 else -1.0
+		_wall_time = 0.7
+		_wall_direction = get_wall_normal().rotated(Vector3.UP, deg_to_rad(80 * _wall_side))
+	if _wall_time > 0:
+		direction = _wall_direction
+	velocity = direction * speed + Vector3.UP * velocity.y
+
+func turn_to(direction : Vector3, delta : float):
+	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), TURN_SPEED * delta)

@@ -24,6 +24,13 @@
 [ext_resource type="Script" path="res://Scripts/Car/Lights.gd" id="lights"]
 [ext_resource type="Script" path="res://Scripts/Car/CarParts.gd" id="parts"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Engine_Smoke.tscn" id="engine_smoke"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Electricity.tscn" id="electricity"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Vehicles/Vespa_Crate.glb" id="crate"]
+[ext_resource type="Script" path="res://Scripts/Car/Storage.gd" id="storage"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Flashlight.tscn" id="flashlight"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Crowbar.tscn" id="crowbar"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Frying_Pan.tscn" id="frying_pan"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Cables.tscn" id="cables"]
 
 [sub_resource type="Curve" id="TorqueCurve"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -93,6 +100,21 @@ properties/14/replication_mode = 1
 properties/15/path = NodePath(".:brake")
 properties/15/spawn = false
 properties/15/replication_mode = 1
+
+[sub_resource type="BoxShape3D" id="CrateFloor"]
+size = Vector3(0.46, 0.04, 0.34)
+
+[sub_resource type="BoxShape3D" id="CrateFront"]
+size = Vector3(0.46, 0.23, 0.03)
+
+[sub_resource type="BoxShape3D" id="CrateBack"]
+size = Vector3(0.46, 0.23, 0.03)
+
+[sub_resource type="BoxShape3D" id="CrateLeft"]
+size = Vector3(0.03, 0.23, 0.34)
+
+[sub_resource type="BoxShape3D" id="CrateRight"]
+size = Vector3(0.03, 0.23, 0.34)
 
 [node name="Vespa" type="RigidBody3D" groups=["Car", "Vespa"]]
 collision_layer = 9
@@ -235,6 +257,9 @@ body_price = 90
 [node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.55, 0.55)
 
+[node name="Electricity" parent="." instance=ExtResource("electricity")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.6, 0.55)
+
 [node name="Seats" type="Node3D" parent="."]
 
 [node name="Driver" type="Node3D" parent="Seats"]
@@ -282,6 +307,40 @@ transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.55, 
 light_color = Color(1, 0.05, 0.02, 1)
 spot_range = 8.0
 spot_angle = 75.0
+
+[node name="Storage" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, 0.98)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("storage")
+title = "crate"
+size = Vector3(0.42, 0.24, 0.3)
+room = 3
+only_small = true
+tools = Array[PackedScene]([ExtResource("flashlight"), ExtResource("crowbar"), ExtResource("frying_pan"), ExtResource("cables")])
+tool_count = 1
+
+[node name="Vespa_Crate" parent="Storage" instance=ExtResource("crate")]
+
+[node name="Floor" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, 0)
+shape = SubResource("CrateFloor")
+
+[node name="Front" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.115, -0.155)
+shape = SubResource("CrateFront")
+
+[node name="Back" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.115, 0.155)
+shape = SubResource("CrateBack")
+
+[node name="Left" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.215, 0.115, 0)
+shape = SubResource("CrateLeft")
+
+[node name="Right" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.215, 0.115, 0)
+shape = SubResource("CrateRight")
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

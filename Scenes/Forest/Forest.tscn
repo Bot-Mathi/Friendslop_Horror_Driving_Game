@@ -41,6 +41,8 @@
 [ext_resource type="PackedScene" path="res://Scenes/Props/Streetlight_Wood.tscn" id="streetlight_wood"]
 [ext_resource type="PackedScene" uid="uid://c6j5rvfnr05mp" path="res://Models/HighPoly/Props/Stump.glb" id="stump"]
 [ext_resource type="PackedScene" uid="uid://d3e0fbphveejm" path="res://Models/HighPoly/Trees/Pine_Tall.glb" id="tall"]
+[ext_resource type="Script" path="res://Scripts/Forest/PlaceThinOnes.gd" id="place_thin_ones"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/ThinOne.tscn" id="thin_one"]
 [ext_resource type="PackedScene" uid="uid://bj0qckk0tbov3" path="res://Models/HighPoly/Trees/Pine_Twisted.glb" id="twisted"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Vespa.tscn" id="vespa"]
 [ext_resource type="PackedScene" uid="uid://dq2bxvlsl51o7" path="res://Models/HighPoly/Trees/Pine_Young.glb" id="young"]
@@ -217,6 +219,11 @@ road_distance = 3.0
 amount_on_mud = 0.8
 
 [node name="Ambience" parent="." unique_id=882441815 instance=ExtResource("ambience")]
+
+[node name="ThinOnes" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("place_thin_ones")
+map = NodePath("../Map")
+thin_one = ExtResource("thin_one")
 
 [node name="Players" type="Node3D" parent="." unique_id=172935637 node_paths=PackedStringArray("map")]
 script = ExtResource("players")

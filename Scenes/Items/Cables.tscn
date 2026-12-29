@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/Car/Part.tscn" id="part"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Tools/Cables.glb" id="model"]
+
+[sub_resource type="BoxShape3D" id="Box"]
+size = Vector3(0.2, 0.37, 0.07)
+
+[node name="Cables" instance=ExtResource("part")]
+type = "Cables"
+
+[node name="CollisionShape3D" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0)
+shape = SubResource("Box")
+
+[node name="Grip" parent="." index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+
+[node name="Hang" parent="." index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+
+[node name="Model" parent="." instance=ExtResource("model")]

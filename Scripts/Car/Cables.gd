@@ -1,7 +1,7 @@
 extends Node3D
 
 # Two cables from the battery in one car to the battery in another. If one of the batteries works, the dead one gets its power back.
-# A player takes them from the first battery, carries the other end, and connects it to the second one.
+# A player with the cables in the hand puts one end on the first battery, carries the other end, and connects it to the second one.
 # They fall off if the cars get too far apart, or if someone closes a hood
 
 const LENGTH = 6.0 # Meters
@@ -13,6 +13,7 @@ const HAND = Vector3(0.16, -0.3, -0.45) # Where the hands are, seen from the eye
 var car : RigidBody3D # The first car
 var other_car : RigidBody3D # The second car. It is null while someone carries the cables
 var carrier : CharacterBody3D # The player who carries them
+var coil : RigidBody3D # The rolled up cables from the player's hand. They are hidden in here while they connect two cars
 
 @onready var RED = $Red
 @onready var BLACK = $Black
@@ -29,6 +30,11 @@ func take(new_car : RigidBody3D, player : CharacterBody3D):
 func connect_to(new_car : RigidBody3D):
 	other_car = new_car
 	other_car.cables = self
+	coil = carrier.carried
+	carrier.lose_carried()
+	coil.carrier = null
+	coil.reparent(self)
+	coil.hide()
 	carrier.cables = null
 	carrier = null
 	if car.PARTS.has_part("Battery") or other_car.PARTS.has_part("Battery"): # A dead battery doesn't count
@@ -41,12 +47,21 @@ func remove():
 		other_car.cables = null
 	if carrier != null:
 		carrier.cables = null
+	if coil != null: # They fall on the ground, so someone can take them again
+		var battery = car.PARTS.get_battery()
+		coil.show()
+		coil.let_go(get_parent(), car.PARTS.get_throw_velocity(battery, Vector3.ZERO))
+		coil.global_position = battery.global_position + Vector3.UP * 0.3
+		coil.add_collision_exception_with(car)
 	queue_free()
 
 # Only the host decides when they fall off
 func _physics_process(_delta: float) -> void:
 	if multiplayer.is_server() and has_fallen_off():
 		car.remove_cables.rpc()
+		return
+	draw_cable(RED, get_start(1), get_end(1))
+	draw_cable(BLACK, get_start(-1), get_end(-1))
 
 func has_fallen_off() -> bool:
 	if car.PARTS.get_open_battery() == null:
@@ -54,10 +69,6 @@ func has_fallen_off() -> bool:
 	if other_car != null and other_car.PARTS.get_open_battery() == null:
 		return true
 	return get_start(1).distance_to(get_end(1)) > LENGTH
-
-func _process(_delta: float) -> void:
-	draw_cable(RED, get_start(1), get_end(1))
-	draw_cable(BLACK, get_start(-1), get_end(-1))
 
 # The side is 1 for the red cable, and -1 for the black one
 func get_start(side : int) -> Vector3:

@@ -1,6 +1,7 @@
 extends Node3D
 
-# Blinks the lights on the roof of the police car. First red, then blue
+# Blinks the lights on the roof of the police car. First red, then blue.
+# While the EMP charges they are only blue, and right after the blast they are off
 
 const OUTSIDE = ["Body", "Police_Hood"] # The models the lights on the roof can shine on
 
@@ -24,7 +25,7 @@ func _ready():
 
 func _process(delta: float) -> void:
 	_time += delta
-	var lights_on = CAR.is_on("Siren light")
-	var is_red = fmod(_time, blink_time * 2) < blink_time
+	var lights_on = CAR.is_on("Siren light") and not CAR.EMP.is_quiet()
+	var is_red = fmod(_time, blink_time * 2) < blink_time and not CAR.EMP.is_charging()
 	RED_LIGHT.visible = lights_on and is_red
 	BLUE_LIGHT.visible = lights_on and not is_red

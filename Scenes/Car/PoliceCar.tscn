@@ -27,6 +27,8 @@
 [ext_resource type="Script" path="res://Scripts/Car/Lights.gd" id="lights"]
 [ext_resource type="Script" path="res://Scripts/Car/CarParts.gd" id="parts"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Engine_Smoke.tscn" id="engine_smoke"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Electricity.tscn" id="electricity"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/EMP.tscn" id="emp"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Back_Door_L.glb" id="40_back_door_l"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Back_Door_R.glb" id="41_back_door_r"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Lightbar.glb" id="42_lightbar"]
@@ -304,6 +306,12 @@ body_price = 700
 
 [node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.87, -1.36)
+
+[node name="Electricity" parent="." instance=ExtResource("electricity")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -1.4)
+
+[node name="EMP" parent="." instance=ExtResource("emp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.81, 0.55)
 
 [node name="Handbrake" type="StaticBody3D" parent="." groups=["Handbrake"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.08)

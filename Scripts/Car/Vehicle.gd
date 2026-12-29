@@ -71,7 +71,7 @@ var driver : int = 0
 var passenger : int = 0
 
 # True is on. They are in the same order in the book. The police car adds two more
-var switches = {"Engine": false, "Lights": true, "Wiper": false, "Horn": false, "Handbrake": true, "Open hood": false}
+var switches = {"Engine": false, "Lights": false, "Wiper": false, "Horn": false, "Handbrake": true, "Open hood": false}
 
 var handbrake_locked : bool: # E on the lever, or the switch in the book. It stays on or off when you leave the car
 	get: return switches["Handbrake"]
@@ -111,6 +111,8 @@ var network_spin : Vector3
 @onready var HOOD = find_child("Hood")
 @onready var SYNCHRONIZER = $Synchronizer
 @onready var PARTS = $Parts
+@onready var STORAGE = get_node_or_null("Storage") # The trunk or the crate. The police car has none
+@onready var ELECTRICITY = $Electricity
 
 func _ready():
 	set_physics_process(false) # The car is frozen until everyone is here

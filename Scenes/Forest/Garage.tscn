@@ -68,7 +68,7 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 5.4, -5)
 text = "Don's garage"
 font_size = 160
 
-[node name="Light" type="OmniLight3D" parent="."]
+[node name="Light" type="OmniLight3D" parent="." groups=["Light"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
 light_color = Color(1, 0.78, 0.5, 1)
 light_energy = 4.0

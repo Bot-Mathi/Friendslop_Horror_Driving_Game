@@ -12,6 +12,7 @@ const MAX_HEAD_PITCH = 50.0 # How many degrees your friends' heads turn up and d
 const MAX_HEAD_YAW = 75.0 # The same, but to the sides
 const VESPA_ANIMATIONS = preload("res://Scenes/Player/VespaAnimations.tres")
 const HOLD_BOOK = preload("res://Scenes/Player/HoldBook.tres") # A pose with both hands on the book
+const HOLD_THING = preload("res://Scenes/Player/HoldThing.tres") # Only the right arm, with something in the hand
 
 var _reach : float = 0.0 # 0 is the right hand on the wheel, 1 is on the handbrake
 var _head_turn : Vector3 # Which way the head is turned. x is up and down, and y is to the sides
@@ -24,6 +25,11 @@ var _head_turn : Vector3 # Which way the head is turned. x is up and down, and y
 @onready var BODY_ANIMATION = $"../Body/AnimationPlayer"
 @onready var HANDS = $"../Neck/Camera3D/Hands"
 @onready var HANDS_ANIMATION = $"../Neck/Camera3D/Hands/AnimationPlayer"
+
+# The rope belt has three loops where the small things hang. Friends see the hand on your body, and you see your own hands
+@onready var BELT = $"../Body/Skeleton/Skeleton3D/Belt"
+@onready var SLOTS = [BELT.get_node("Slot1"), BELT.get_node("Slot2"), BELT.get_node("Slot3")]
+@onready var HAND = $"../Neck/Camera3D/Hands/Skeleton/Skeleton3D/Hand/Fist" if is_multiplayer_authority() else $"../Body/Skeleton/Skeleton3D/Hand/Fist"
 
 func _ready():
 	if is_multiplayer_authority():
@@ -42,7 +48,8 @@ func _process(delta: float) -> void:
 
 	var on_foot = not PLAYER.driving and not PLAYER.is_down and PLAYER.caught_by == null and not PLAYER.is_tazed
 	var only_hands = on_foot and is_multiplayer_authority()
-	HANDS.visible = only_hands
+	HANDS.visible = only_hands or (PLAYER.is_dragged and is_multiplayer_authority()) # You can still use your flashlight
+	BELT.visible = not only_hands
 	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only_hands else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if on_foot:
 		var yaw = lerp_angle(BODY.global_rotation.y, PLAYER._relative_yaw, PLAYER.NETWORK_SMOOTHING * delta)
@@ -52,6 +59,10 @@ func _process(delta: float) -> void:
 		if PLAYER.is_down:
 			BODY.global_rotation = Vector3(0, PLAYER._fly_yaw, 0)
 			lie_down()
+		elif PLAYER.is_dragged:
+			BODY.rotation = Vector3.ZERO
+			BODY_ANIMATION.play("Idle", BLEND_TIME)
+			HANDS_ANIMATION.play("Idle", BLEND_TIME)
 		elif PLAYER.caught_by != null:
 			BODY.rotation = Vector3.ZERO
 			BODY_ANIMATION.play("policeman_caught", BLEND_TIME)
@@ -176,18 +187,23 @@ func hold_book():
 			var pose = HOLD_BOOK.rotation_track_interpolate(track, 0)
 			SKELETON.set_bone_pose_rotation(bone, SKELETON.get_bone_pose_rotation(bone).slerp(pose, raised))
 
-# Moves both arms forward when you carry a part or the cables. The pose is from the Drive animation, where they hold the steering wheel
+# Moves both arms forward when you carry a part or the cables. The pose is from the Drive animation, where they hold the steering wheel.
+# The small things only need the right arm
 func carry_part(skeleton : Skeleton3D):
-	if PLAYER.carried == null and PLAYER.cables == null:
+	if PLAYER.carried == null:
 		return
 
-	var drive = BODY_ANIMATION.get_animation("Drive")
+	var pose = BODY_ANIMATION.get_animation("Drive")
+	if PLAYER.carried.is_small and PLAYER.cables == null:
+		pose = HOLD_THING
+	var raised = PLAYER.carried.raised # 0 is down at your side, 1 is in front of you
 	var first_arm = skeleton.find_bone("Shoulder_L")
 	var first_leg = skeleton.find_bone("Thigh_L") # All the bones in between are arms and fingers
-	for track in drive.get_track_count():
-		var bone = skeleton.find_bone(drive.track_get_path(track).get_subname(0))
-		if bone >= first_arm and bone < first_leg and drive.track_get_type(track) == Animation.TYPE_ROTATION_3D:
-			skeleton.set_bone_pose_rotation(bone, drive.rotation_track_interpolate(track, 1.0))
+	for track in pose.get_track_count():
+		var bone = skeleton.find_bone(pose.track_get_path(track).get_subname(0))
+		if bone >= first_arm and bone < first_leg and pose.track_get_type(track) == Animation.TYPE_ROTATION_3D:
+			var turn = pose.rotation_track_interpolate(track, 1.0)
+			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(turn, raised))
 
 # The way the player is looking, compared to the body
 func get_head_turn() -> Vector3:

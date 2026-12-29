@@ -12,6 +12,7 @@ extends Node3D
 var _flicker_timer : float = 0.0
 
 func _ready():
+	light.add_to_group("Light") # The Thin One is afraid of these
 	var luck = randf()
 	var is_broken = luck < broken_chance
 	var is_flickering = not is_broken and luck < broken_chance + flicker_chance

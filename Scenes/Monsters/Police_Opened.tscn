@@ -9,7 +9,18 @@ script = ExtResource("script")
 
 [node name="Head" type="BoneAttachment3D" parent="Armature/Skeleton3D"]
 bone_name = "Head"
-bone_idx = 7
+bone_idx = 39
 
 [node name="Hat" parent="Armature/Skeleton3D/Head" instance=ExtResource("hat")]
-transform = Transform3D(1.0677817, 0, 0, 0, 1.0675166, -0.023796296, 0, 0.023796327, 1.0675166, 0, 0.10389793, -0.010625999)
+transform = Transform3D(1, 0, 0, 0, 0.99999464, 0.003282189, 0, -0.0032822485, 0.99999446, 0, 0.0954575, -0.0104773)
+
+[node name="Chest" type="BoneAttachment3D" parent="Armature/Skeleton3D"]
+bone_name = "Chest"
+bone_idx = 2
+
+[node name="Light" type="OmniLight3D" parent="Armature/Skeleton3D/Chest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -0.13)
+light_color = Color(1, 0.72, 0.58, 1)
+light_energy = 0.35
+light_specular = 0.3
+omni_range = 1.3

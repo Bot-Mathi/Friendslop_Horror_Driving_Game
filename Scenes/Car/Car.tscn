@@ -27,6 +27,12 @@
 [ext_resource type="Script" path="res://Scripts/Car/Lights.gd" id="lights"]
 [ext_resource type="Script" path="res://Scripts/Car/CarParts.gd" id="parts"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Engine_Smoke.tscn" id="engine_smoke"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Electricity.tscn" id="electricity"]
+[ext_resource type="Script" path="res://Scripts/Car/Storage.gd" id="storage"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Flashlight.tscn" id="flashlight"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Crowbar.tscn" id="crowbar"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Frying_Pan.tscn" id="frying_pan"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Cables.tscn" id="cables"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -115,6 +121,21 @@ properties/22/path = NodePath(".:brake")
 properties/22/spawn = false
 properties/22/replication_mode = 1
 
+[sub_resource type="BoxShape3D" id="TrunkFloor"]
+size = Vector3(1.36, 0.1, 0.9)
+
+[sub_resource type="BoxShape3D" id="TrunkFront"]
+size = Vector3(1.36, 0.46, 0.05)
+
+[sub_resource type="BoxShape3D" id="TrunkLeft"]
+size = Vector3(0.05, 0.42, 0.9)
+
+[sub_resource type="BoxShape3D" id="TrunkRight"]
+size = Vector3(0.05, 0.42, 0.9)
+
+[sub_resource type="BoxShape3D" id="LidShape"]
+size = Vector3(1.3, 1.12, 0.12)
+
 [node name="Car" type="RigidBody3D" unique_id=1390970937 groups=["Car"]]
 collision_layer = 9
 mass = 1746.0
@@ -149,7 +170,7 @@ vehicle = NodePath("../../..")
 
 [node name="Wiper" parent="Car_Model/Mount_Wiper" instance=ExtResource("29_wiper")]
 
-[node name="Number_Plate" parent="Car_Model/Mount_Number_Plate" instance=ExtResource("24_number_plate")]
+[node name="Number_Plate" parent="Car_Model/Tailgate/Mount_Number_Plate" instance=ExtResource("24_number_plate")]
 
 [node name="Headlight" parent="Car_Model/Mount_Headlight_L" instance=ExtResource("21_headlight")]
 
@@ -265,6 +286,9 @@ script = ExtResource("parts")
 [node name="Engine_Smoke" parent="." instance=ExtResource("engine_smoke")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -1.16)
 
+[node name="Electricity" parent="." instance=ExtResource("electricity")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -1.2)
+
 [node name="Handbrake" type="StaticBody3D" parent="." groups=["Handbrake"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.08)
 collision_layer = 2
@@ -305,6 +329,39 @@ transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.75, 
 light_color = Color(1, 0.05, 0.02, 1)
 spot_range = 8.0
 spot_angle = 75.0
+
+[node name="Storage" type="StaticBody3D" parent="." node_paths=PackedStringArray("lid")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 1.19)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("storage")
+size = Vector3(1.1, 0.4, 0.84)
+lid = NodePath("../Car_Model/Tailgate")
+tools = Array[PackedScene]([ExtResource("flashlight"), ExtResource("crowbar"), ExtResource("frying_pan"), ExtResource("cables")])
+
+[node name="Floor" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+shape = SubResource("TrunkFloor")
+
+[node name="Front" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, -0.45)
+shape = SubResource("TrunkFront")
+
+[node name="Left" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.68, 0.2, 0)
+shape = SubResource("TrunkLeft")
+
+[node name="Right" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.68, 0.2, 0)
+shape = SubResource("TrunkRight")
+
+[node name="Lid" type="StaticBody3D" parent="Car_Model/Tailgate" groups=["Lid"]]
+collision_layer = 64
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Car_Model/Tailgate/Lid"]
+transform = Transform3D(1, 0, 0, 0, 0.9582, -0.2860, 0, 0.2860, 0.9582, 0, -0.55, -0.17)
+shape = SubResource("LidShape")
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

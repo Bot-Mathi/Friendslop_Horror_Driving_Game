@@ -38,7 +38,7 @@ func remove_player(id : int):
 	if has_node(str(id)):
 		var old_player = get_node(str(id))
 		old_player.let_go_of_door()
-		old_player.drop_part()
+		old_player.drop_everything()
 		if old_player.driving:
 			old_player.leave_car() # So someone else can take the seat
 		old_player.queue_free()

@@ -1,8 +1,8 @@
 extends "res://Scripts/Car/car.gd"
 
 # The police car drives slowly along the roads with two dead policemen inside.
-# When its light hits a car that is turned on, it works like an EMP: The battery in that car dies, and the siren starts.
-# If you turn off the engine and the lights in the book before that, they drive past you.
+# When it gets close to a car that is turned on, it charges an EMP for 2 seconds. Then a ring of light kills the battery in the car.
+# If you turn off the engine and the lights in the book before the ring reaches you, they drive past you.
 # Then they drive to it, and walk over to look inside. Policeman.gd is what they do on foot.
 # While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
 # Only the host decides what the police do. Without a map there is no police, so the car is free to drive
@@ -15,7 +15,7 @@ const POLICE = -1 # The driver and passenger when the policemen sit there. Playe
 @export var policeman : PackedScene
 @export var patrol_speed : float = 6.0 # Meters per second. Multiply by 3.6 to get km/h
 @export var turn_speed : float = 3.0 # The speed in sharp turns
-@export var light_range : float = 25.0 # How close a car has to be before its battery dies
+@export var light_range : float = 25.0 # How close a car has to be before its battery dies. The ring stops here
 @export var emp_brake : float = 4.0 # How fast a dead car stops, in m/s each second. Otherwise it could roll away down a hill
 @export var stop_distance : float = 10.0 # How close they park to the car they stopped
 @export var wait_time : float = 3.0 # Seconds before the policemen get out
@@ -37,6 +37,7 @@ var _car_room : float = 4.0 # How far to the side of other cars it drives. It gr
 var _road_distance : float = 0.0 # How far it is from the middle of the road
 
 @onready var SIREN = $Siren
+@onready var EMP = $EMP # How it looks and sounds
 @onready var MAP_MARKER = $MapMarker
 
 # ---- Where it drives ----
@@ -111,7 +112,9 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if driver == POLICE:
-		if target == null:
+		if EMP.is_spreading():
+			kill_cars()
+		elif target == null:
 			look_for_cars()
 		elif linear_velocity.length() < 0.5 and handbrake_locked:
 			_wait_timer += delta
@@ -135,11 +138,24 @@ func _physics_process(delta: float) -> void:
 			man.change_state.rpc(Policeman.GET_IN)
 
 func look_for_cars():
+	if EMP.is_charging() or EMP.is_quiet():
+		return
 	for car in get_tree().get_nodes_in_group("Car"):
-		if is_turned_on(car) and not has_other_police(car) and global_position.distance_to(car.global_position) < light_range:
-			_wait_timer = 0.0
-			trigger_emp.rpc(car.get_path())
+		if can_hit(car):
+			start_emp.rpc()
 			return
+
+# The ring kills every car it reaches. They drive to the first one
+func kill_cars():
+	for car in get_tree().get_nodes_in_group("Car"):
+		var distance = EMP.RING.global_position.distance_to(car.global_position)
+		if distance < EMP.get_radius() and is_turned_on(car) and not has_other_police(car):
+			_wait_timer = 0.0
+			kill_car.rpc(car.get_path())
+
+# It is close enough to charge the EMP
+func can_hit(car : RigidBody3D) -> bool:
+	return is_turned_on(car) and not has_other_police(car) and global_position.distance_to(car.global_position) < light_range
 
 # It doesn't matter if someone sits in it. The police cars leave each other alone, unless a player has stolen one
 func is_turned_on(car : RigidBody3D) -> bool:
@@ -156,15 +172,28 @@ func has_other_police(car : RigidBody3D) -> bool:
 
 # Runs for everyone
 @rpc("any_peer", "call_local")
-func trigger_emp(car_path : NodePath):
-	target = get_node(car_path)
-	target.PARTS.kill_battery()
+func start_emp():
+	EMP.start()
 	switches["Siren sound"] = true
 
+# Runs for everyone
+@rpc("any_peer", "call_local")
+func kill_car(car_path : NodePath):
+	var car = get_node(car_path)
+	car.PARTS.kill_battery()
+	if target == null:
+		target = car
+
+# It is quiet for a moment after the blast. If they hit a car, the siren starts again after that
 func siren_sound():
-	if is_on("Siren sound") and not SIREN.playing:
+	var is_quiet = EMP.is_quiet()
+	if is_quiet and not EMP.is_spreading() and target == null:
+		switches["Siren sound"] = false
+
+	SIREN.pitch_scale = EMP.get_siren_pitch()
+	if is_on("Siren sound") and not is_quiet and not SIREN.playing:
 		SIREN.play()
-	elif not is_on("Siren sound") and SIREN.playing:
+	elif (is_quiet or not is_on("Siren sound")) and SIREN.playing:
 		SIREN.stop()
 
 # The sound is 15 seconds long. It starts again if a player drives, and else the siren turns off by itself

@@ -41,7 +41,7 @@ script = ExtResource("0_speed")
 
 [node name="Wiper" parent="Car/Mount_Wiper" instance=ExtResource("16_part")]
 
-[node name="Number_Plate" parent="Car/Mount_Number_Plate" instance=ExtResource("10_part")]
+[node name="Number_Plate" parent="Car/Tailgate/Mount_Number_Plate" instance=ExtResource("10_part")]
 
 [node name="Door_L" parent="Car/Mount_Door_L" instance=ExtResource("4_part")]
 

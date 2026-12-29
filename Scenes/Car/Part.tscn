@@ -14,4 +14,8 @@ script = ExtResource("part")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Box")
 
+[node name="Grip" type="Marker3D" parent="."]
+
+[node name="Hang" type="Marker3D" parent="."]
+
 [connection signal="sleeping_state_changed" from="." to="." method="_on_sleeping_state_changed"]

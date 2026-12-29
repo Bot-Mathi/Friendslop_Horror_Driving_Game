@@ -48,8 +48,8 @@ func _input(event: InputEvent) -> void:
 		if _is_big:
 			open_big_map()
 		else:
+			size = _small_rect.size # The size has to come first, because it also moves the map
 			position = _small_rect.position
-			size = _small_rect.size
 
 # Make the map as high as the screen, and put it in the middle
 func open_big_map():

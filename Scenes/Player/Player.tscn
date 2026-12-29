@@ -9,6 +9,8 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Player/Player_Hands.glb" id="hands"]
 [ext_resource type="Script" path="res://Scripts/Player/Framerate.gd" id="framerate"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/Book.tscn" id="book"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Player/Rope_Belt.glb" id="belt"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/InventoryBar.tscn" id="inventory_bar"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_kp4af"]
 resource_local_to_scene = true
@@ -173,6 +175,28 @@ shape = SubResource("CapsuleShape3D_kp4af")
 
 [node name="Body" parent="." instance=ExtResource("body")]
 
+[node name="Belt" type="BoneAttachment3D" parent="Body/Skeleton/Skeleton3D"]
+bone_name = "Hips"
+bone_idx = 0
+
+[node name="Rope_Belt" parent="Body/Skeleton/Skeleton3D/Belt" instance=ExtResource("belt")]
+
+[node name="Slot1" type="Marker3D" parent="Body/Skeleton/Skeleton3D/Belt"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.225, 0.0, -0.067)
+
+[node name="Slot2" type="Marker3D" parent="Body/Skeleton/Skeleton3D/Belt"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.0, 0.13)
+
+[node name="Slot3" type="Marker3D" parent="Body/Skeleton/Skeleton3D/Belt"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.225, 0.0, -0.067)
+
+[node name="Hand" type="BoneAttachment3D" parent="Body/Skeleton/Skeleton3D"]
+bone_name = "Hand_R"
+bone_idx = 27
+
+[node name="Fist" type="Marker3D" parent="Body/Skeleton/Skeleton3D/Hand"]
+transform = Transform3D(0.76107407, -0.5917338, -0.2657382, -0.062938035, 0.3403732, -0.9381818, 0.64560395, 0.7307513, 0.22180662, 0.0051651597, 0.087525874, -0.018953204)
+
 [node name="Neck" type="Node3D" parent="." unique_id=1849926439]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 
@@ -180,10 +204,21 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 
 [node name="Hands" parent="Neck/Camera3D" instance=ExtResource("hands")]
 
+[node name="Hand" type="BoneAttachment3D" parent="Neck/Camera3D/Hands/Skeleton/Skeleton3D"]
+bone_name = "Hand_R"
+bone_idx = 27
+
+[node name="Fist" type="Marker3D" parent="Neck/Camera3D/Hands/Skeleton/Skeleton3D/Hand"]
+transform = Transform3D(0.76107407, -0.5917338, -0.2657382, -0.062938035, 0.3403732, -0.9381818, 0.64560395, 0.7307513, 0.22180662, 0.0051651597, 0.087525874, -0.018953204)
+
 [node name="RayCast3D" type="RayCast3D" parent="Neck/Camera3D" unique_id=438807197]
 target_position = Vector3(0, 0, -3)
 collision_mask = 3
 script = SubResource("GDScript_kpjcp")
+
+[node name="StorageRay" type="RayCast3D" parent="Neck/Camera3D"]
+target_position = Vector3(0, 0, -2.5)
+collision_mask = 64
 
 [node name="Book" parent="." instance=ExtResource("book")]
 transform = Transform3D(1, 0, 0, 0, 0.83867, 0.54464, 0, -0.54464, 0.83867, 0, 1.322, -0.255)
@@ -362,6 +397,9 @@ vertical_alignment = 1
 [node name="Minimap" parent="UserInterface" instance=ExtResource("minimap")]
 layout_mode = 1
 
+[node name="InventoryBar" parent="UserInterface" instance=ExtResource("inventory_bar")]
+layout_mode = 1
+
 [node name="Framerate" type="Label" parent="UserInterface"]
 layout_mode = 1
 anchors_preset = 1
@@ -415,3 +453,6 @@ theme_override_font_sizes/font_size = 24
 text = "Respawn"
 
 [connection signal="pressed" from="UserInterface/DeathScreen/Center/Box/RespawnButton" to="." method="_on_respawn_button_pressed"]
+
+[editable path="Body"]
+[editable path="Neck/Camera3D/Hands"]
