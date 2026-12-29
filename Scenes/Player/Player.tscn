@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/Player/Book.tscn" id="book"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Player/Rope_Belt.glb" id="belt"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/InventoryBar.tscn" id="inventory_bar"]
+[ext_resource type="Script" path="res://Scripts/Player/PlayerModel.gd" id="player_model"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_kp4af"]
 resource_local_to_scene = true
@@ -174,6 +175,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 shape = SubResource("CapsuleShape3D_kp4af")
 
 [node name="Body" parent="." instance=ExtResource("body")]
+script = ExtResource("player_model")
 
 [node name="Belt" type="BoneAttachment3D" parent="Body/Skeleton/Skeleton3D"]
 bone_name = "Hips"
@@ -203,6 +205,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 [node name="Camera3D" type="Camera3D" parent="Neck" unique_id=578707045]
 
 [node name="Hands" parent="Neck/Camera3D" instance=ExtResource("hands")]
+script = ExtResource("player_model")
 
 [node name="Hand" type="BoneAttachment3D" parent="Neck/Camera3D/Hands/Skeleton/Skeleton3D"]
 bone_name = "Hand_R"

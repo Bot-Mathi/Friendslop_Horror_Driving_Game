@@ -31,13 +31,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---- Games on the same network ----
 
-# The timer calls this every second. An address that ends with 255 goes to everyone on that network.
-# A computer can be on more than one network, so it asks on all of them
+# The timer calls this every second. A computer can be on more than one network, so it asks on all of them.
+# The last address on a network goes to everyone there. For 192.168.68.61 it is 192.168.68.255 on a small network,
+# but 192.168.71.255 on a bigger one. Godot can't tell how big the network is, so it tries the normal sizes
 func search_for_games():
 	for address in IP.get_local_addresses():
 		if "." in address: # The other kind of address has : in it
-			_search.set_dest_address(address.get_basename() + ".255", Network.SEARCH_PORT)
-			_search.put_packet(Network.SEARCH_TEXT.to_utf8_buffer())
+			var numbers = address.split(".")
+			for size in [1, 2, 4, 8, 16, 256]:
+				var last = int(numbers[2]) / size * size + size - 1
+				ask_for_games("%s.%s.%d.255" % [numbers[0], numbers[1], last])
+
+func ask_for_games(address : String):
+	_search.set_dest_address(address, Network.SEARCH_PORT)
+	_search.put_packet(Network.SEARCH_TEXT.to_utf8_buffer())
 
 # The same game can answer more than once, so its button is named after its number
 func show_game(number : int, address : String, host_name : String, player_count : int):

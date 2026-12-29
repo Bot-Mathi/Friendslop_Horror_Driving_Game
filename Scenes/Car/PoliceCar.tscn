@@ -37,6 +37,11 @@
 [ext_resource type="AudioStream" path="res://Sounds/PoliceSiren.wav" id="45_siren"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
 [ext_resource type="Material" path="res://Scenes/Car/Glowing_Lamp.tres" id="glowing_lamp"]
+[ext_resource type="Script" path="res://Scripts/Car/Storage.gd" id="storage"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Flashlight.tscn" id="flashlight"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Crowbar.tscn" id="crowbar"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Frying_Pan.tscn" id="frying_pan"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Cables.tscn" id="cables"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -125,6 +130,21 @@ properties/22/path = NodePath(".:brake")
 properties/22/spawn = false
 properties/22/replication_mode = 1
 
+[sub_resource type="BoxShape3D" id="TrunkFloor"]
+size = Vector3(1.3, 0.1, 1)
+
+[sub_resource type="BoxShape3D" id="TrunkFront"]
+size = Vector3(1.3, 0.5, 0.05)
+
+[sub_resource type="BoxShape3D" id="TrunkSide"]
+size = Vector3(0.05, 0.5, 1)
+
+[sub_resource type="BoxShape3D" id="LidShape"]
+size = Vector3(1.5, 0.06, 0.5)
+
+[sub_resource type="BoxShape3D" id="LidBackShape"]
+size = Vector3(0.92, 0.38, 0.06)
+
 [sub_resource type="BoxMesh" id="CabinLamp"]
 size = Vector3(0.14, 0.09, 0.025)
 
@@ -165,7 +185,7 @@ vehicle = NodePath("../../..")
 
 [node name="Wiper" parent="Car_Model/Mount_Wiper" instance=ExtResource("29_wiper")]
 
-[node name="Number_Plate" parent="Car_Model/Mount_Number_Plate" instance=ExtResource("24_number_plate")]
+[node name="Number_Plate" parent="Car_Model/Trunk_Lid/Mount_Number_Plate" instance=ExtResource("24_number_plate")]
 
 [node name="Headlight" parent="Car_Model/Mount_Headlight_L" instance=ExtResource("21_headlight")]
 
@@ -370,6 +390,43 @@ transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.75, 
 light_color = Color(1, 0.05, 0.02, 1)
 spot_range = 8.0
 spot_angle = 75.0
+
+[node name="Storage" type="StaticBody3D" parent="." node_paths=PackedStringArray("lid")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 2.065)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("storage")
+size = Vector3(1.24, 0.48, 0.94)
+lid = NodePath("../Car_Model/Trunk_Lid")
+tools = Array[PackedScene]([ExtResource("flashlight"), ExtResource("crowbar"), ExtResource("frying_pan"), ExtResource("cables")])
+
+[node name="Floor" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+shape = SubResource("TrunkFloor")
+
+[node name="Front" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -0.5)
+shape = SubResource("TrunkFront")
+
+[node name="Left" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.65, 0.25, 0)
+shape = SubResource("TrunkSide")
+
+[node name="Right" type="CollisionShape3D" parent="Storage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.65, 0.25, 0)
+shape = SubResource("TrunkSide")
+
+[node name="Lid" type="StaticBody3D" parent="Car_Model/Trunk_Lid" groups=["Lid"]]
+collision_layer = 64
+collision_mask = 0
+
+[node name="Top" type="CollisionShape3D" parent="Car_Model/Trunk_Lid/Lid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, -0.25)
+shape = SubResource("LidShape")
+
+[node name="Back" type="CollisionShape3D" parent="Car_Model/Trunk_Lid/Lid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.19, -0.48)
+shape = SubResource("LidBackShape")
 
 [node name="MapMarker" parent="." instance=ExtResource("map_marker")]
 is_enemy = true

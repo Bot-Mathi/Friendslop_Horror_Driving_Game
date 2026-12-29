@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Menu/GameComplete.gd" id="game_complete"]
+
+[node name="GameComplete" type="CanvasLayer"]
+process_mode = 3
+layer = 10
+script = ExtResource("game_complete")
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.042, 0.052, 0.94)
+
+[node name="Center" type="CenterContainer" parent="Background"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Background/Center"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+theme_override_constants/separation = 40
+
+[node name="Title" type="Label" parent="Background/Center/Box"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 72
+text = "Game complete!"
+horizontal_alignment = 1
+
+[node name="Text" type="Label" parent="Background/Center/Box"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 28
+text = "You sold your first car"
+horizontal_alignment = 1
+
+[node name="LobbyButton" type="Button" parent="Background/Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Back to the lobby"
+
+[connection signal="pressed" from="Background/Center/Box/LobbyButton" to="." method="_on_lobby_button_pressed"]

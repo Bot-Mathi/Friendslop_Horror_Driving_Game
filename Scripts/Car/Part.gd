@@ -14,7 +14,7 @@ const RAISE_TIME = 0.35 # Seconds it takes to get it up in front of you
 const GROUND_LAYERS = [2 + 128, 33] # The collision layer and mask when it lies on the ground. Only loose parts are on 128
 const STORED_LAYERS = [64, 0] # The same in a trunk. Nothing can hit it there, but the player can look at it
 
-const SMALL_THINGS = ["Flashlight", "Crowbar", "Frying_Pan", "Cables", "Headlight", "Side_Mirror", "Number_Plate", "Horn", "Wiper"]
+const SMALL_THINGS = ["Flashlight", "Crowbar", "Frying_Pan", "Cables", "Headlight", "Side_Mirror", "Number_Plate", "Horn", "Wiper", "Key"]
 
 @export var type : String # The name of the part, like "Engine"
 var is_dead : bool = false # Only for batteries
@@ -23,6 +23,8 @@ var storage : Node3D # The trunk or the crate it lies in
 var outlines = [] # The glowing edge around each model. You only see it on the ground, where a thing is hard to find
 var raised : float = 0.0 # 0 is down at your side, and 1 is in front of you. The arms follow it (PlayerAnimation.gd)
 
+var picture : String: # Its picture in the inventory. A part from a car has the same picture as in the book
+	get: return type if picture == "" else picture
 var is_small : bool:
 	get: return type in SMALL_THINGS
 
@@ -51,6 +53,7 @@ func show_outlines(on : bool):
 
 # Looks just like the part on the car. The seat is also inside the door, but we only want the models
 func copy_model(part : Node3D):
+	picture = part.scene_file_path.get_file().get_basename()
 	var model = part.duplicate(0) # 0 means without the scripts
 	for child in model.get_children():
 		if child is MeshInstance3D:
@@ -73,6 +76,13 @@ func copy_model(part : Node3D):
 	GRIP.position.y = -box.size.y / 2 # You hold it at the bottom, and it hangs in the top
 	HANG.position.y = box.size.y / 2
 	add_outlines()
+
+# The map calls this for the parts at the gas stations. It lies flat, and sleeps until something hits it
+func lie_on(place : Transform3D):
+	var turn = get_turn(Vector3.RIGHT, Vector3.UP)
+	var height = (turn * SHAPE.shape.size).abs().y / 2
+	global_transform = place * Transform3D(turn, Vector3.UP * height)
+	sleeping = true
 
 func get_color():
 	return get_child(-1).get_child(0).get_instance_shader_parameter("paint_color")
@@ -159,10 +169,6 @@ func get_carry_turn() -> Basis:
 	if size.x < size.y and size.x < size.z: # Doors and wheels stand up, so lay them down
 		return Basis(Vector3.UP, deg_to_rad(90)) * Basis(Vector3.BACK, deg_to_rad(90))
 	return Basis()
-
-func get_length() -> float:
-	var size = SHAPE.shape.size
-	return size[size.max_axis_index()]
 
 # Turns it so the longest side points one way, and the thinnest side points another way
 func get_turn(long_way : Vector3, thin_way : Vector3) -> Basis:

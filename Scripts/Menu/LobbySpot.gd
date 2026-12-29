@@ -20,8 +20,9 @@ func _ready():
 	ANIMATION.add_animation_library("Vespa", VESPA_ANIMATIONS)
 
 # The choice is the same list as in Network.gd: The vehicle, the color, and if they are ready
-func show_player(player_name : String, choice : Array, ready_text : String):
+func show_player(player_name : String, person : String, choice : Array, ready_text : String):
 	show()
+	PERSON.show_person(person)
 	NAME_TEXT.text = player_name
 	READY_TEXT.text = ready_text
 	if choice[0] != _vehicle_number:

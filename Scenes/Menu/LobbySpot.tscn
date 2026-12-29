@@ -4,12 +4,14 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Player/Player.glb" id="body"]
 [ext_resource type="FontFile" path="res://Fonts/BarlowCondensed-Bold.woff2" id="bold"]
 [ext_resource type="FontFile" path="res://Fonts/BarlowCondensed-Medium.woff2" id="medium"]
+[ext_resource type="Script" path="res://Scripts/Player/PlayerModel.gd" id="player_model"]
 
 [node name="LobbySpot" type="Node3D"]
 visible = false
 script = ExtResource("spot")
 
 [node name="Person" parent="." instance=ExtResource("body")]
+script = ExtResource("player_model")
 
 [node name="StandingPlace" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.45, 0, -1.3)

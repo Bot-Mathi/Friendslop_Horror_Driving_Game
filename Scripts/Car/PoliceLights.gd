@@ -3,7 +3,7 @@ extends Node3D
 # Blinks the lights on the roof of the police car. First red, then blue.
 # While the EMP charges they are only blue, and right after the blast they are off
 
-const OUTSIDE = ["Body", "Police_Hood"] # The models the lights on the roof can shine on
+const OUTSIDE = ["Body", "Police_Hood", "Trunk_Lid"] # The models the lights on the roof can shine on
 
 @export var car_model : Node3D
 @export var blink_time : float = 0.35 # Seconds each color is on

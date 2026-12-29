@@ -36,7 +36,7 @@ void vertex() {
 }
 
 // UV.x is the distance to the edge of the road, and UV.y is how muddy it is
-// UV2.x is the distance to the edge of the trail
+// UV2.x is the distance to the edge of the trail, and UV2.y is the distance to the edge of the dirt around the buildings
 void fragment() {
 	vec2 pos = ground_position.xz;
 
@@ -50,6 +50,10 @@ void fragment() {
 	float road = UV.x + (big_noise + small_noise) * road_edge_noise;
 	float mud = UV.y + small_noise * 0.12 + tiny_noise * 0.08;
 	float trail = UV2.x + (big_noise + small_noise) * 1.5 + tiny_noise;
+	// Only the minimap's camera has no perspective. The dirt around the buildings is not on the map, so you have to find them yourself
+	if (PROJECTION_MATRIX[3][3] == 1.0 && UV2.y < 3.0) {
+		trail = 10.0;
+	}
 
 	// How much there is of each type of ground. 0 is nothing, 1 is only that type
 	float mud_amount = smoothstep(-mud_edge, mud_edge, mud);

@@ -19,9 +19,10 @@ var _head_turn : Vector3 # Which way the head is turned. x is up and down, and y
 
 @onready var PLAYER = get_parent()
 @onready var BODY = $"../Body"
-@onready var BODY_MODEL = $"../Body/Skeleton/Skeleton3D/Body_Model"
 @onready var SKELETON = $"../Body/Skeleton/Skeleton3D"
-@onready var HEAD_MODEL = $"../Body/Skeleton/Skeleton3D/Head_Model"
+@onready var PERSON = Network.get_person(get_multiplayer_authority()) # "Beanie", "Raincoat" or "Worker"
+@onready var BODY_MODEL = SKELETON.get_node(PERSON + "_Body")
+@onready var HEAD_MODEL = SKELETON.get_node(PERSON + "_Head")
 @onready var BODY_ANIMATION = $"../Body/AnimationPlayer"
 @onready var HANDS = $"../Neck/Camera3D/Hands"
 @onready var HANDS_ANIMATION = $"../Neck/Camera3D/Hands/AnimationPlayer"
@@ -32,6 +33,8 @@ var _head_turn : Vector3 # Which way the head is turned. x is up and down, and y
 @onready var HAND = $"../Neck/Camera3D/Hands/Skeleton/Skeleton3D/Hand/Fist" if is_multiplayer_authority() else $"../Body/Skeleton/Skeleton3D/Hand/Fist"
 
 func _ready():
+	BODY.show_person(PERSON)
+	HANDS.show_person(PERSON)
 	if is_multiplayer_authority():
 		HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	BODY_ANIMATION.add_animation_library("Vespa", VESPA_ANIMATIONS)

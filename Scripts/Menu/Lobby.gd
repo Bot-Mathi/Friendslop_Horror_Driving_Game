@@ -66,7 +66,7 @@ func show_player(spot : Node3D, id : int, player_name : String):
 		text = "Host"
 	if id == multiplayer.get_unique_id():
 		player_name += " (you)"
-	spot.show_player(player_name, choice, text)
+	spot.show_player(player_name, Network.get_person(id), choice, text)
 
 func show_paper():
 	var choice = get_my_choice()

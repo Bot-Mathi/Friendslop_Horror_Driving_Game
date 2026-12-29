@@ -314,7 +314,7 @@ script = ExtResource("storage")
 title = "crate"
 size = Vector3(0.42, 0.24, 0.3)
 room = 3
-only_small = true
+is_crate = true
 tools = Array[PackedScene]([ExtResource("flashlight"), ExtResource("crowbar"), ExtResource("frying_pan"), ExtResource("cables")])
 tool_count = 1
 

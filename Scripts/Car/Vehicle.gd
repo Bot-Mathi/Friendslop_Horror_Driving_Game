@@ -117,7 +117,7 @@ var network_spin : Vector3
 @onready var HOOD = find_child("Hood")
 @onready var SYNCHRONIZER = $Synchronizer
 @onready var PARTS = $Parts
-@onready var STORAGE = get_node_or_null("Storage") # The trunk or the crate. The police car has none
+@onready var STORAGE = $Storage # The trunk or the crate
 @onready var ELECTRICITY = $Electricity
 
 func _ready():

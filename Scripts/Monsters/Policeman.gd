@@ -260,6 +260,7 @@ func climb():
 	elif state == GET_IN:
 		part = 1.0 - min(_time / DOOR_TIME, 1.0)
 	global_position = inside.lerp(outside, part)
+	network_position = global_position # Where he starts to walk from, until the host sends the next one
 	global_basis = police_car.global_basis
 
 	if multiplayer.is_server() and _time > DOOR_TIME:
@@ -280,7 +281,7 @@ func act(delta : float):
 		return
 	match state:
 		WALK:
-			if _car.linear_velocity.length() > 2: # It drives away
+			if _car.linear_velocity.length() > 2 or police_car.map.is_at_garage(_car.global_position): # It drives away, or Don protects it
 				go_home()
 			elif walk_to(get_outside(_door), delta, get_walk_speed()):
 				change_state.rpc(LOOK)
@@ -483,6 +484,8 @@ func get_person() -> CharacterBody3D:
 
 # He can also reach up to a player who stands on a car. When he has started to grab, he reaches a bit further
 func is_in_reach(player : CharacterBody3D, extra : float = 0.0) -> bool:
+	if is_safe(player):
+		return false
 	var way = player.global_position - global_position
 	return Vector2(way.x, way.z).length() < reach + extra and abs(way.y) < 2.5
 
@@ -504,7 +507,11 @@ func find_player() -> CharacterBody3D:
 	return null
 
 func can_see(player : CharacterBody3D) -> bool:
-	return not is_blocked(player.CAMERA.global_position, 1.7, player.car)
+	return not is_safe(player) and not is_blocked(player.CAMERA.global_position, 1.7, player.car)
+
+# He leaves everyone at Don's Place alone
+func is_safe(player : CharacterBody3D) -> bool:
+	return police_car.map.is_at_garage(player.global_position)
 
 # If there is a tree, a car or the ground between him and the point. The height is where on his body he looks from.
 # The car the player sits in doesn't block the view
@@ -528,7 +535,7 @@ func drives_fast(player : CharacterBody3D) -> bool:
 
 # He is paralyzed, or sits in a car that can't drive
 func can_not_escape(player : CharacterBody3D) -> bool:
-	return player.is_tazed or (player.driving and not player.car.engine_works())
+	return not is_safe(player) and (player.is_tazed or (player.driving and not player.car.engine_works()))
 
 @rpc("any_peer", "call_local")
 func taze_player(player_path : NodePath):

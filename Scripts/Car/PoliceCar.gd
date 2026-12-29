@@ -70,10 +70,10 @@ func _ready():
 	$Damage.crash.connect(chase_crash)
 	if map != null:
 		add_to_group("Police")
-		add_policemen()
 
 func start():
 	if map != null:
+		add_policemen()
 		set_police_inside(true)
 		find_road(self)
 		for man in _policemen:
@@ -107,7 +107,7 @@ func add_policemen():
 		new_policeman.police_car = self
 		new_policeman.own_door = door.get_node("StaticBody3D")
 		_policemen.append(new_policeman)
-		get_parent().add_child.call_deferred(new_policeman) # The forest is still busy with adding its own nodes
+		get_parent().add_child(new_policeman)
 
 @rpc("any_peer", "call_local")
 func set_police_inside(inside : bool):
@@ -115,12 +115,14 @@ func set_police_inside(inside : bool):
 	passenger = POLICE if inside else 0
 	switches["Engine"] = inside
 	is_unbreakable = false
+	set_collision_mask_value(9, inside) # The invisible wall in Don's gate. The players can drive through it
 	if inside:
 		target = null
 		PARTS.battery_is_dead = false # Another police car may have killed it
 		switches["Lights"] = true
 		switches["Siren light"] = true
 		switches["Open hood"] = false
+		switches["Open trunk"] = false
 		control_from(1) # The last player who drove it may still have control
 
 func _physics_process(delta: float) -> void:
@@ -243,9 +245,12 @@ func add_to_trail(car : RigidBody3D):
 func can_hit(car : RigidBody3D) -> bool:
 	return is_turned_on(car) and not has_other_police(car) and global_position.distance_to(car.global_position) < light_range
 
-# It doesn't matter if someone sits in it. The police cars leave each other alone, unless a player has stolen one
+# It doesn't matter if someone sits in it. The police cars leave each other alone, unless a player has stolen one.
+# They also leave every car at Don's Place alone
 func is_turned_on(car : RigidBody3D) -> bool:
 	if car.is_in_group("Police") and car.driver <= 0:
+		return false
+	if map.is_at_garage(car.global_position):
 		return false
 	return car.is_on("Engine") or car.has_light_on()
 
@@ -346,7 +351,7 @@ func walk_along_road():
 	for car in get_tree().get_nodes_in_group("Car"):
 		var is_empty = car.driver <= 0 and car.passenger <= 0 # The policemen are -1
 		var distance = _policemen[0].global_position.distance_to(car.global_position)
-		if distance > foot_view or car.linear_velocity.length() > 1.0 or has_other_police(car):
+		if distance > foot_view or car.linear_velocity.length() > 1.0 or has_other_police(car) or map.is_at_garage(car.global_position):
 			continue
 		if is_empty and (car in _inspected or (car != self and car.is_in_group("Police"))):
 			continue

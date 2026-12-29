@@ -129,6 +129,7 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var HEALTH_TEXT = $UserInterface/HealthText
 @onready var DEATH_SCREEN = $UserInterface/DeathScreen
 @onready var MAP = $"../../Map"
+@onready var START_PLACE = global_transform # You respawn here
 
 func _ready():
 	network_position = global_position
@@ -215,6 +216,10 @@ func _input(event: InputEvent) -> void:
 				grab_door.rpc(seat_body.get_path())
 				if _is_crouching:
 					crouching(false)
+		elif get_gate() != null:
+			ask_to_unlock.rpc_id(1, get_gate().get_path())
+		elif get_sell_place() != null:
+			get_sell_place().ask_to_sell.rpc_id(1)
 		elif get_storage() != null:
 			use_storage()
 
@@ -516,7 +521,7 @@ func use_storage():
 	elif body.is_in_group("Part") and not has_big_part():
 		ask_to_take_part.rpc_id(1, body.get_path())
 	elif carried != null and not body.is_in_group("Lid"):
-		var point = storage.get_floor_point(storage.to_local(STORAGE_RAY.get_collision_point()))
+		var point = storage.get_floor_point(carried, storage.to_local(STORAGE_RAY.get_collision_point()))
 		ask_to_store.rpc_id(1, storage.get_path(), storage.get_place(carried, point))
 	elif storage.lid != null:
 		storage.CAR.turn_switch.rpc("Open trunk", false)
@@ -530,12 +535,12 @@ func get_storage_text() -> String:
 	if body.is_in_group("Part") and not has_big_part():
 		return "PRESS (E) TO TAKE"
 	if carried != null and not body.is_in_group("Lid"):
-		return "PRESS (E) TO PUT IN " + storage.title.to_upper() if storage.has_room_for(carried) else "NO ROOM FOR IT"
+		return "PRESS (E) TO PUT IN " + storage.title.to_upper() if storage.has_room() else "THE " + storage.title.to_upper() + " IS FULL"
 	return "PRESS (E) TO CLOSE " + storage.title.to_upper() if storage.lid != null else ""
 
 @rpc("any_peer", "call_local")
 func ask_to_store(storage_path : NodePath, place : Transform3D):
-	if carried != null and get_node(storage_path).has_room_for(carried):
+	if carried != null and get_node(storage_path).has_room():
 		store.rpc(storage_path, place)
 
 @rpc("any_peer", "call_local")
@@ -584,6 +589,50 @@ func ask_to_pull_off(doll_path : NodePath):
 		pulled_doll.fly_off.rpc(car.linear_velocity + Vector3(side.x, 0, side.z) * 25 + Vector3.UP * 4) # So far that she has to crawl back
 	else:
 		take_part.rpc(doll_path)
+
+# ---- Don's gate ----
+
+# The gate you look at. It is null if it isn't locked anymore
+func get_gate() -> Node3D:
+	var body = RAYCAST_VISION.get_collider()
+	if body == null or not body.is_in_group("Gate") or not can_use_hands():
+		return null
+	var gate = body.get_parent()
+	return gate if gate.is_locked else null
+
+# The key in your hand or on your belt. It is null if you don't have it
+func get_key() -> RigidBody3D:
+	for thing in belt + [carried]:
+		if thing != null and thing.type == "Key":
+			return thing
+	return null
+
+# Only the host answers this
+@rpc("any_peer", "call_local")
+func ask_to_unlock(gate_path : NodePath):
+	if get_node(gate_path).is_locked and get_key() != null:
+		unlock.rpc(gate_path)
+
+# It is unlocked for everyone, so nobody needs the key anymore
+@rpc("any_peer", "call_local")
+func unlock(gate_path : NodePath):
+	get_node(gate_path).unlock()
+	var key = get_key()
+	if key == carried:
+		lose_carried()
+	else:
+		belt[belt.find(key)] = null
+	key.queue_free()
+	INVENTORY_BAR.pop_up()
+
+# ---- Selling a car ----
+
+# Don's cash register, where you sell the car on the yellow lines (SellPlace.gd). It is null if you don't look at it
+func get_sell_place() -> Area3D:
+	var body = RAYCAST_VISION.get_collider()
+	if body == null or not body.is_in_group("SellRegister") or not can_use_hands():
+		return null
+	return body.get_parent()
 
 # ---- Cables between two batteries ----
 
@@ -659,26 +708,18 @@ func die():
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 func _on_respawn_button_pressed():
-	ask_to_respawn.rpc_id(1)
-
-# Only the host answers this, so everyone gets the same vehicle, and two people can't get the same spot in the garage
-@rpc("any_peer", "call_local")
-func ask_to_respawn():
 	if is_dead: # Otherwise you pressed the button twice
-		respawn.rpc(MAP.get_free_garage_spot(), randi(), MAP.get_random_color())
+		respawn.rpc()
 
-# You wake up in Don's garage, next to a random vehicle. This is only for testing, and will be changed later
+# You wake up where you started the game
 @rpc("any_peer", "call_local")
-func respawn(spot : int, vehicle_type : int, color : Color):
-	if spot != -1: # -1 means that the garage is full, so there already are vehicles to take
-		MAP.add_garage_vehicle(spot, vehicle_type, color)
-
+func respawn():
 	health = MAX_HEALTH
 	BODY.show()
 	stand_up()
 	_lying = 0.0
 	velocity = Vector3.ZERO
-	global_transform = MAP.get_respawn_place(spot)
+	global_transform = START_PLACE
 	network_position = global_position
 	_relative_yaw = rotation.y
 	_relative_pitch = 0
@@ -1067,6 +1108,12 @@ func update_interact_text():
 	var battery_car = get_battery_car()
 	if battery_car != null:
 		INTERACT_TEXT.text = get_cables_text(battery_car)
+		return
+	if not can_interact() and get_gate() != null:
+		INTERACT_TEXT.text = "PRESS (E) TO UNLOCK" if get_key() != null else "LOCKED. FIND THE KEY"
+		return
+	if not can_interact() and get_sell_place() != null:
+		INTERACT_TEXT.text = get_sell_place().get_text()
 		return
 	if not can_interact() and get_storage() != null:
 		INTERACT_TEXT.text = get_storage_text()

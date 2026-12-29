@@ -23,6 +23,7 @@ properties/2/replication_mode = 1
 
 [node name="Policeman" type="CharacterBody3D"]
 collision_layer = 4
+collision_mask = 257
 script = ExtResource("policeman")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]

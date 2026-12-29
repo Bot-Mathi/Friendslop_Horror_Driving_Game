@@ -3,7 +3,7 @@ extends Control
 # The paper that comes up from the bottom of the screen when you press 1, 2 or 3. It shows the things on your belt.
 # When you are close to a car, there is one more paper with the things in the trunk
 
-const PICTURES = "res://Models/Book/" # The picture has the same name as the thing
+const PICTURES = "res://Models/Book/" # Every thing knows the name of its picture (Part.gd)
 const ITEM_BOX = preload("res://Scenes/Player/ItemBox.tscn")
 const IN_HAND = Color(1, 1, 1, 0.35) # The picture is faded when the thing is not on the belt right now
 const GREEN = Color(0.25, 0.5, 0.2) # The battery in the flashlight. It is red when it is almost empty
@@ -74,7 +74,7 @@ func show_trunk():
 # An empty box is gray with a dashed line, just like a missing part in the book
 func show_thing(box : Control, thing : RigidBody3D):
 	box.is_dead = thing == null
-	box.get_node("Picture").texture = null if thing == null else load(PICTURES + thing.type + ".png")
+	box.get_node("Picture").texture = null if thing == null else load(PICTURES + thing.picture + ".png")
 	box.get_node("Name").text = "" if thing == null else thing.type.capitalize()
 
 	var battery = box.get_node("Battery") # Only the flashlight has one
@@ -88,7 +88,7 @@ func get_close_storage() -> Node3D:
 	var closest = null
 	var distance = TRUNK_DISTANCE
 	for car in get_tree().get_nodes_in_group("Car"):
-		if car.STORAGE != null and car.STORAGE.global_position.distance_to(PLAYER.global_position) < distance:
+		if car.STORAGE.global_position.distance_to(PLAYER.global_position) < distance:
 			closest = car.STORAGE
 			distance = car.STORAGE.global_position.distance_to(PLAYER.global_position)
 	return closest

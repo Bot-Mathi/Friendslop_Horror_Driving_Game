@@ -5,10 +5,10 @@ const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
 const CELL_SIZE = 2.0 # Meters between each point in the ground
 const SQUARE_CELLS = 20 # The ground and the rubble are split into squares this wide, so only the ones the camera sees are drawn
 const PARKING_LENGTH = 7.0 # Meters each parked car has for itself
-const BUILDING_ROOM = 13.0 # How far there is empty, flat ground to all sides of the middle of a building
+const BUILDING_ROOM = 13.0 # How far there is empty, flat ground to all sides of the middle of a gas station
 const BUILDING_SLOPE = 80.0 # Outside the flat ground, it takes this many meters to get back to the normal height
-# Where the vehicles stand when someone respawns in Don's garage. The last three are right outside it
-const GARAGE_SPOTS = [Vector3(-2.9, 0, 0), Vector3(0.8, 0, 0), Vector3(4.5, 0, 0), Vector3(-2.9, 0, -8), Vector3(0.8, 0, -8), Vector3(4.5, 0, -8)]
+const YARD_SIZE = Vector2(48, 40) # The flat ground at Don's Place, with 2 meters outside the fence. x is along the road
+const YARD_ROOM = 23.0 # From the edge of the road to the middle of the yard
 
 @export var map_seed : int = 0 # 0 uses the random number from the host. The same number always gives the same map
 @export_range(400, 1000) var map_width : float = 500.0
@@ -29,13 +29,15 @@ const GARAGE_SPOTS = [Vector3(-2.9, 0, 0), Vector3(0.8, 0, 0), Vector3(4.5, 0, 0
 @export_range(2, 8) var trail_width : float = 4.0
 
 @export_group("Buildings")
-@export var garage : Node3D # Don's garage
+@export var garage : Node3D # Don's Place, with the garage, the shop and the fence around it
 @export var gas_stations : Array[PackedScene] # Each gas station is a random one of these
-@export_range(0, 8) var gas_station_count : int = 3 # There can be fewer, if the map is too small for all of them
+@export_range(1, 8) var gas_station_count : int = 3 # There can be fewer, if the map is too small for all of them
+@export_range(0, 6) var parts_per_station : int = 4 # Random car parts that lie at each gas station
 
-@export_group("Parked cars")
+@export_group("Cars to find")
 @export var parked_vehicles : Array[PackedScene] # They take turns, so there is always a mix of them
-@export_range(0, 20) var parked_car_count : int = 8 # Empty cars and Vespas beside random roads. Everyone can drive them
+@export_range(0, 20) var parked_car_count : int = 8 # Empty cars and Vespas anywhere on the map, also in the middle of the forest
+@export var missing_parts : Array[float] = [0.0, 0.2, 0.5, 0.8] # Each car gets a random one of these. 0 is not missing anything, and 1 is missing everything
 
 @export_group("Forest")
 @export var trees : Array[PackedScene]
@@ -74,11 +76,9 @@ var _road_middles : Array[int] # Where the middle of each road is in _road_point
 # The start and the buildings are next to the middle of a road. The side is 1 or -1, like in get_road_side
 var _start_point : int
 var _start_side : int
-var _building_points : Array[int] # The first one is Don's garage, and the rest are gas stations
+var _building_points : Array[int] # The first one is Don's Place, and the rest are gas stations
 var _building_positions : Array[Vector2]
-var _parked_cars = [] # The road point and the side of the road for each parked car
-var _player_vehicles = [] # The ones the players chose in the lobby, in the same order as the players
-var _garage_vehicles : int = 0 # How many vehicles there have been in Don's garage
+var _parked_cars = [] # The position and the angle of each parked car
 
 func _ready():
 	if map_seed == 0:
@@ -106,6 +106,7 @@ func _ready():
 	place_player_vehicles()
 	place_buildings()
 	place_parked_cars()
+	place_station_parts()
 
 # ---- Roads ----
 
@@ -251,42 +252,73 @@ func choose_start():
 		update_distances(_trail_distances, get_road_side(_start_point + i, _start_side, 2.0))
 
 func choose_building_places():
-	# Don's garage is at one of the roads far away from the start
-	sort_by_space(_road_middles)
-	add_building(_road_middles.slice(_road_middles.size() / 2).pick_random())
+	# Don's Place needs a lot of room, so it can be anywhere along the roads where it fits. It is far away from the start
+	var places : Array[int] = []
+	for point in range(0, _road_points.size(), 5):
+		if is_yard_free(point):
+			places.append(point)
+	sort_by_space(places, YARD_ROOM)
+	add_building(places.slice(places.size() / 2).pick_random(), YARD_ROOM)
 
 	# Each gas station takes the road that is furthest away from the start and all the other buildings
 	for i in gas_station_count:
 		sort_by_space(_road_middles)
-		if get_space(_road_middles.back()) < BUILDING_ROOM * 2 + BUILDING_SLOPE:
-			break # No more room. The hills around two buildings would mix
+		if i > 0 and get_space(_road_middles.back()) < BUILDING_ROOM + BUILDING_SLOPE:
+			break # No more room. The hills around two buildings would mix. There is always one, because the key to Don's Place is there
 		add_building(_road_middles.back())
 
-func add_building(point : int):
-	var building = get_building_position(point)
+func add_building(point : int, room : float = BUILDING_ROOM):
 	_building_points.append(point)
-	_building_positions.append(building)
+	_building_positions.append(get_building_position(point, room))
 	for z in _points_z: # The ground around it counts as a trail, like at the start
 		for x in _points_x:
 			var i = get_index_at(x, z)
-			var distance = get_ground_position(x, z).distance_to(building) - BUILDING_ROOM
-			_trail_distances[i] = min(_trail_distances[i], max(distance, 0))
+			var distance = get_distance_to_building(_building_points.size() - 1, get_ground_position(x, z))
+			_trail_distances[i] = min(_trail_distances[i], distance)
 
-func get_building_position(point : int) -> Vector2:
-	return get_road_side(point, get_inner_side(point), BUILDING_ROOM)
+func get_building_position(point : int, room : float = BUILDING_ROOM) -> Vector2:
+	return get_road_side(point, get_inner_side(point), room)
+
+# How far it is to the flat ground around a building. It is round at the gas stations, and a rectangle at Don's Place
+func get_distance_to_building(number : int, pos : Vector2) -> float:
+	var building = _building_positions[number]
+	if number > 0:
+		return max(pos.distance_to(building) - BUILDING_ROOM, 0)
+	var to_road = building.direction_to(_road_points[_building_points[0]])
+	var way = pos - building
+	var outside = Vector2(abs(way.cross(to_road)), abs(way.dot(to_road))) - YARD_SIZE / 2
+	return outside.max(Vector2.ZERO).length()
+
+# Inside Don's fence, or right outside it. The monsters can't hurt you there
+func is_at_garage(pos : Vector3) -> bool:
+	return get_distance_to_building(0, Vector2(pos.x, pos.z)) == 0
+
+# Is there room for all of Don's Place here, without another road, the start or the cliff in the way?
+func is_yard_free(point : int) -> bool:
+	var middle = get_building_position(point, YARD_ROOM)
+	var to_road = middle.direction_to(_road_points[point])
+	for x in range(-YARD_SIZE.x / 2, YARD_SIZE.x / 2 + 1, 4):
+		for z in range(-YARD_SIZE.y / 2, YARD_SIZE.y / 2 + 1, 4):
+			var pos = middle + to_road.orthogonal() * x + to_road * z
+			if not is_inside(pos):
+				return false
+			var i = get_index_near(pos)
+			if _road_distances[i] < road_width / 2 + 1 or _trail_distances[i] < 10:
+				return false
+	return true
 
 # The roads with the most space for a building come last
-func sort_by_space(points : Array[int]):
-	points.sort_custom(func(a, b): return get_space(a) < get_space(b))
+func sort_by_space(points : Array[int], room : float = BUILDING_ROOM):
+	points.sort_custom(func(a, b): return get_space(a, room) < get_space(b, room))
 
 # How far a building at this road would be from the start and the closest building
-func get_space(point : int) -> float:
-	var pos = get_building_position(point)
+func get_space(point : int, room : float = BUILDING_ROOM) -> float:
+	var pos = get_building_position(point, room)
 	if _road_distances[get_index_near(pos)] < BUILDING_ROOM:
 		return 0.0 # Another road is too close
 	var space = pos.distance_to(_road_points[_start_point])
-	for building in _building_positions:
-		space = min(space, pos.distance_to(building))
+	for i in _building_positions.size():
+		space = min(space, get_distance_to_building(i, pos))
 	return space
 
 # Trails go from one random place on the roads to another, through the forest
@@ -319,25 +351,24 @@ func add_trail(start : Vector2, end : Vector2):
 	for trail_point in curve.get_baked_points():
 		update_distances(_trail_distances, trail_point)
 
-# The parked cars stand at random places along all the roads
+# The parked cars can stand anywhere, also in the middle of the forest
 func choose_car_places():
 	for i in 1000: # Many of the random places don't fit, so try a lot of times
 		if _parked_cars.size() == parked_car_count:
 			break
-		var point = randi_range(0, _road_points.size() - 1)
-		var side = [-1, 1].pick_random()
-		if is_car_place_free(point, side):
-			_parked_cars.append([point, side])
+		var pos = Vector2(randf_range(-0.5, 0.5) * map_width, randf_range(-0.5, 0.5) * map_length)
+		var angle = randf_range(0, TAU)
+		if is_car_place_free(pos):
+			_parked_cars.append([pos, angle])
 			for meter in range(-2, 3): # The ground under the car counts as a trail, so nothing else is placed there
-				update_distances(_trail_distances, get_road_side(point + meter, side, 2.0))
+				update_distances(_trail_distances, pos + Vector2.UP.rotated(-angle) * meter)
 
-func is_car_place_free(point : int, side : int) -> bool:
-	for place in _road_places: # Not where roads meet
-		if _road_points[point].distance_to(place) < 20:
-			return false
-	# Not on a trail, or close to the start, a building or another parked car
-	var pos = get_road_side(point, side, 2.0)
-	return is_inside(pos) and _trail_distances[get_index_near(pos)] > 15
+# Not on a road or a trail, or close to the start, a building or another parked car
+func is_car_place_free(pos : Vector2) -> bool:
+	if not is_inside(pos):
+		return false
+	var i = get_index_near(pos)
+	return _road_distances[i] > road_width / 2 + 3 and _trail_distances[i] > 8
 
 # Tell all the ground points around a road or trail point how close it is
 func update_distances(distances : PackedFloat32Array, point : Vector2):
@@ -406,16 +437,16 @@ func make_heights():
 			_heights[i] = get_big_hill(pos)
 			_heights[i] += hill_noise.get_noise_2dv(pos) * hill_height * hill_amount
 			# The ground is completely flat at a building, and slowly gets its normal height around it
-			for building in _building_positions:
-				var normal_amount = smoothstep(BUILDING_ROOM, BUILDING_ROOM + BUILDING_SLOPE, pos.distance_to(building))
-				_heights[i] = lerp(get_big_hill(building), _heights[i], normal_amount)
+			for building in _building_positions.size():
+				var normal_amount = smoothstep(0, BUILDING_SLOPE, get_distance_to_building(building, pos))
+				_heights[i] = lerp(get_big_hill(_building_positions[building]), _heights[i], normal_amount)
 			_heights[i] += get_cliff(pos) * cliff_height * hill_amount
 
 func make_ground():
 	var vertices : PackedVector3Array
 	var normals : PackedVector3Array
 	var uvs : PackedVector2Array # The shader uses these to choose the color. x is the road distance, y is the mud
-	var trail_uvs : PackedVector2Array # x is the trail distance
+	var trail_uvs : PackedVector2Array # x is the trail distance, y is the building distance
 
 	for z in _points_z:
 		for x in _points_x:
@@ -424,7 +455,8 @@ func make_ground():
 			vertices.append(Vector3(pos.x, _heights[i], pos.y))
 			normals.append(get_normal(x, z))
 			uvs.append(Vector2(_road_distances[i] - road_width / 2, get_mud(pos)))
-			trail_uvs.append(Vector2(_trail_distances[i] - trail_width / 2, 0))
+			var building_distances = range(_building_positions.size()).map(func(number): return get_distance_to_building(number, pos))
+			trail_uvs.append(Vector2(_trail_distances[i], building_distances.min()) - Vector2.ONE * trail_width / 2)
 
 	# Every triangle goes to one of the ground types, so the wheels know what they drive on
 	var triangles = {"Road": PackedInt32Array(), "Dirt": PackedInt32Array(), "Grass": PackedInt32Array()}
@@ -601,17 +633,14 @@ func park(vehicle : Node3D, point : int, side : int, distance : float = 2.0):
 
 # Everyone's own vehicle from the lobby. They stand in a row where the players start
 func place_player_vehicles():
-	for id in Network.choices:
-		var choice = Network.choices[id]
-		var number = _player_vehicles.size()
-		var new_car = add_vehicle(VehicleChoices.VEHICLES[choice[0]], "PlayerVehicle" + str(number), VehicleChoices.COLORS[choice[1]])
-		park(new_car, get_start_spot(number), _start_side)
-		_player_vehicles.append(new_car)
+	for i in Network.choices.size():
+		var choice = Network.choices.values()[i]
+		var new_car = add_vehicle(VehicleChoices.VEHICLES[choice[0]], "PlayerVehicle" + str(i), VehicleChoices.COLORS[choice[1]])
+		park(new_car, get_start_spot(i), _start_side)
 
-# Every player starts on the road, next to the driver's door of their own vehicle
+# Every player starts on the road, where the driver's door of their own vehicle is. They also respawn there
 func get_player_start(number : int) -> Vector3:
-	var pos = _player_vehicles[number].to_global(Vector3(-3, 0, 0))
-	return get_ground_point(Vector2(pos.x, pos.z)) + Vector3.UP
+	return get_ground_point(get_road_side(get_start_spot(number), _start_side, -1.0)) + Vector3.UP
 
 func place_buildings():
 	for i in _building_points.size():
@@ -625,11 +654,23 @@ func place_buildings():
 		var to_road = _road_points[_building_points[i]] - _building_positions[i]
 		building.global_basis = Basis.looking_at(Vector3(to_road.x, 0, to_road.y))
 
-# Everyone has the same seed, so all players get the same vehicles with the same colors
+# Everyone has the same seed, so all players get the same vehicles with the same colors and the same parts
 func place_parked_cars():
 	for i in _parked_cars.size():
 		var new_car = add_vehicle(parked_vehicles[i % parked_vehicles.size()], "ParkedCar" + str(i), get_random_color())
-		park(new_car, _parked_cars[i][0], _parked_cars[i][1])
+		new_car.global_transform = get_ground_transform(_parked_cars[i][0], _parked_cars[i][1]).translated(Vector3.UP * 0.5)
+		new_car.PARTS.remove_random_parts(missing_parts.pick_random())
+
+# Each part is a copy of a random part from one of the vehicles on the map.
+# They lie on the markers under PartSpots in the gas station scenes, and you can move those around in the editor
+func place_station_parts():
+	for station in get_tree().get_nodes_in_group("GasStation"):
+		var spots = station.get_node("PartSpots").get_children()
+		for i in parts_per_station:
+			var spot = spots.pop_at(randi() % spots.size())
+			var parts = get_tree().get_nodes_in_group("Car").pick_random().PARTS
+			var part = parts.add_loose_part(parts.parts.pick_random(), str(station.get_index()) + spot.name)
+			part.lie_on(spot.global_transform)
 
 # An empty vehicle. It has to have the same name for all players, so they can share it
 func add_vehicle(vehicle : PackedScene, new_name : String, color : Color) -> Node3D:
@@ -646,26 +687,3 @@ func add_vehicle(vehicle : PackedScene, new_name : String, color : Color) -> Nod
 
 func get_random_color() -> Color:
 	return Color.from_hsv(randf(), randf_range(0.2, 0.9), randf_range(0.1, 0.6))
-
-# The first spot in Don's garage without a vehicle. It is -1 if all of them are taken
-func get_free_garage_spot() -> int:
-	var cars = get_tree().get_nodes_in_group("Car")
-	for i in GARAGE_SPOTS.size():
-		var pos = garage.to_global(GARAGE_SPOTS[i])
-		if not cars.any(func(other): return other.global_position.distance_to(pos) < 3.0):
-			return i
-	return -1
-
-# This runs for everyone when someone respawns
-func add_garage_vehicle(spot : int, type : int, color : Color):
-	_garage_vehicles += 1
-	var new_car = add_vehicle(parked_vehicles[type % parked_vehicles.size()], "GarageVehicle" + str(_garage_vehicles), color)
-	new_car.global_position = garage.to_global(GARAGE_SPOTS[spot] + Vector3.UP * 0.5)
-	new_car.global_basis = garage.global_basis
-	new_car.start() # The other vehicles did this when everyone was done loading
-
-# Next to the driver's door, and turned so you see both the vehicle and the way out.
-# If the garage is full, the spot is -1, and that is the last one in the list
-func get_respawn_place(spot : int) -> Transform3D:
-	var turn = Basis(Vector3.UP, deg_to_rad(-45))
-	return garage.global_transform * Transform3D(turn, GARAGE_SPOTS[spot] + Vector3(-1.6, 0.5, 0))

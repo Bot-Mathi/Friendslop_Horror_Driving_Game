@@ -11,6 +11,7 @@ extends "res://Scripts/Car/Part.gd"
 # 7: CARRIED. Someone has her in their hands
 # 8: IN_TRUNK. She crawls out after someone has sat in the car for a while, and then she is almost at the driver already
 # 9: FLY. Someone dropped her, or a crash threw her off. When she lies still, it all starts again
+# She can't come into Don's Place. If she is on a car or a player who gets there, she is thrown back at the road
 # She can never die. The host decides everything, and the functions with @rpc tell the others.
 # The poses are the markers under DollPoses in Car.tscn, PoliceCar.tscn and Vespa.tscn. Each child of DollPoses is one way
 # to the driver, and she plays the animation with the same name as the marker. You can move the markers around in the editor
@@ -38,6 +39,7 @@ const MISS_SPEED = Vector3(0, 4, 5) # Where she flies if she misses, seen from t
 const CHECK_TIME = 0.1 # Seconds between each time she checks if someone looks at her
 const SEND_TIME = 0.2 # Seconds between each time the host tells the others where she crawls
 const VIEW_DISTANCE = 40.0 # Further away, it is too dark to see her
+const THROW_OUT_SPEED = 8.0 # How hard she is thrown away from Don's Place
 const HIT_DISTANCE = 0.9 # The box around a car is bigger than the car, so a look can stop this far in front of her
 const VIEW_SIZE = Vector2(1.4, 0.8) # How much of the world fits on a screen, one meter in front of the eyes. Measured from the middle
 
@@ -122,6 +124,10 @@ func _physics_process(delta: float) -> void:
 
 # What she decides to do. Only the host runs this
 func act():
+	if map.is_at_garage(global_position) and state != FLY:
+		var to_road = -map.garage.global_basis.z
+		fly_off.rpc((to_road + Vector3.UP * 0.5) * THROW_OUT_SPEED)
+		return
 	if (state == ON_CAR and is_empty(_car)) or (state == IN_TRUNK and is_empty(storage.CAR)):
 		_time = 0.0 # So it starts when someone gets in
 		_was_watched = false
@@ -161,7 +167,10 @@ func act():
 		FLY:
 			var is_still = _time > 1.0 and linear_velocity.length() < 0.3
 			if (is_still or _time > 10.0) and not _is_watched:
-				start_crawling.rpc(global_position)
+				var place = global_position
+				if map.is_at_garage(place): # She landed inside the fence, so she starts on the road outside
+					place = map.get_ground_point(map._road_points[map._building_points[0]])
+				start_crawling.rpc(place)
 
 # As soon as someone looks away. If nobody looks at her at all, it takes a bit longer
 func wants_to_move() -> bool:
@@ -212,6 +221,10 @@ func jump_on_face(player_path : NodePath):
 @rpc("any_peer", "call_local")
 func fly_off(velocity : Vector3):
 	var car = _victim.car if state == ON_FACE else _car
+	if storage != null:
+		car = storage.CAR
+	if carrier != null:
+		carrier.lose_carried()
 	if car != null:
 		add_collision_exception_with(car) # So she doesn't get stuck in it
 	let_go(map, velocity)
@@ -287,11 +300,11 @@ func can_be_pulled_off() -> bool:
 
 # ---- Cars and players ----
 
-# The police drive their own car, so she leaves it alone
+# The police drive their own car, so she leaves it alone. The cars at Don's Place are behind his fence
 func get_closest_car() -> RigidBody3D:
 	var closest = null
 	for car in get_tree().get_nodes_in_group("Car"):
-		if car.driver >= 0:
+		if car.driver >= 0 and not map.is_at_garage(car.global_position):
 			if closest == null or global_position.distance_to(car.global_position) < global_position.distance_to(closest.global_position):
 				closest = car
 	return closest

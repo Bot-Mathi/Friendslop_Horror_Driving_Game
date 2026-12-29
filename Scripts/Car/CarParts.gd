@@ -114,15 +114,27 @@ func throw_off(part_index : int, velocity : Vector3, number : int):
 	missing.append(part)
 	part.hide()
 
-	var loose_part = LOOSE_PART.instantiate()
-	loose_part.name = "Part" + str(number)
-	loose_part.type = part.name
+	var loose_part = add_loose_part(part, str(number))
 	loose_part.is_dead = part.name == "Battery" and battery_is_dead
 	loose_part.add_collision_exception_with(CAR)
-	CAR.add_sibling(loose_part, true)
-	loose_part.copy_model(part)
 	loose_part.linear_velocity = velocity
 	loose_part.angular_velocity = velocity.cross(Vector3.UP) + CAR.global_basis.x
+
+# A copy of the part that you can pick up. It has to have the same name for everyone
+func add_loose_part(part : Node3D, new_name : String) -> RigidBody3D:
+	var loose_part = LOOSE_PART.instantiate()
+	loose_part.name = "Part" + new_name
+	loose_part.type = part.name
+	CAR.add_sibling(loose_part, true)
+	loose_part.copy_model(part)
+	return loose_part
+
+# The map calls this for the cars you find in the forest. The chance is from 0 to 1
+func remove_random_parts(chance : float):
+	for part in parts:
+		if randf() < chance:
+			missing.append(part)
+			part.hide()
 
 # ---- Putting parts back ----
 

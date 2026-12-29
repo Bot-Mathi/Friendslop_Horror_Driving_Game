@@ -1,0 +1,237 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Don/Don_Yard.glb" id="yard"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Don/Don_Garage.glb" id="garage"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Don/Don_Shop.glb" id="shop"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Don/Don_Gate.glb" id="gate"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/CashRegister.tscn" id="register"]
+[ext_resource type="Script" path="res://Scripts/Don/Gate.gd" id="gate_script"]
+[ext_resource type="Script" path="res://Scripts/Don/SellPlace.gd" id="sell_place"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Don/Don_Padlock.glb" id="padlock"]
+
+[sub_resource type="BoxShape3D" id="GateShape"]
+size = Vector3(4.65, 3.1, 0.14)
+
+[sub_resource type="BoxShape3D" id="WallShape"]
+size = Vector3(9.4, 6, 0.3)
+
+[sub_resource type="BoxShape3D" id="AreaShape"]
+size = Vector3(11, 4, 19)
+
+[sub_resource type="BoxShape3D" id="SellShape"]
+size = Vector3(2.6, 2, 4.5)
+
+[node name="DonsPlace" type="Node3D"]
+
+[node name="Yard" parent="." instance=ExtResource("yard")]
+
+[node name="Building" parent="Yard" index="0"]
+visibility_range_end = 110.0
+
+[node name="Collision" parent="Yard" index="1" groups=["Road"]]
+
+[node name="Garage" parent="." instance=ExtResource("garage")]
+
+[node name="Building" parent="Garage" index="0"]
+visibility_range_end = 110.0
+
+[node name="Windows" parent="Garage" index="1"]
+visibility_range_end = 110.0
+
+[node name="Collision" parent="Garage" index="2" groups=["Road"]]
+
+[node name="Shop" parent="." instance=ExtResource("shop")]
+
+[node name="Building" parent="Shop" index="0"]
+visibility_range_end = 110.0
+
+[node name="Windows" parent="Shop" index="1"]
+visibility_range_end = 110.0
+
+[node name="Collision" parent="Shop" index="2" groups=["Road"]]
+
+[node name="SellPlace" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 8
+script = ExtResource("sell_place")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SellPlace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 1.05, 10.55)
+shape = SubResource("SellShape")
+
+[node name="Register" parent="SellPlace" groups=["SellRegister"] instance=ExtResource("register")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.35, 1.055, 11.3)
+
+[node name="ShopRegister" parent="." instance=ExtResource("register")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -13.4, 1.055, 10.3)
+
+[node name="Gate" type="Node3D" parent="." node_paths=PackedStringArray("left", "right", "area", "padlock")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -17.55)
+script = ExtResource("gate_script")
+left = NodePath("Left")
+right = NodePath("Right")
+area = NodePath("Area3D")
+padlock = NodePath("Padlock")
+
+[node name="Left" type="AnimatableBody3D" parent="Gate" groups=["Gate"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3, 0, 0)
+
+[node name="Model" parent="Gate/Left" instance=ExtResource("gate")]
+
+[node name="Building" parent="Gate/Left/Model" index="0"]
+visibility_range_end = 110.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Gate/Left"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+shape = SubResource("GateShape")
+
+[node name="Right" type="AnimatableBody3D" parent="Gate" groups=["Gate"]]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.3, 0, 0)
+
+[node name="Model" parent="Gate/Right" instance=ExtResource("gate")]
+
+[node name="Building" parent="Gate/Right/Model" index="0"]
+visibility_range_end = 110.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Gate/Right"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+shape = SubResource("GateShape")
+
+[node name="Padlock" parent="Gate" instance=ExtResource("padlock")]
+transform = Transform3D(1.6, 0, 0, 0, 1.6, 0, 0, 0, 1, 0, 1.4, 0)
+
+[node name="Area3D" type="Area3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+collision_layer = 0
+collision_mask = 12
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Gate/Area3D"]
+shape = SubResource("AreaShape")
+
+[node name="MonsterWall" type="StaticBody3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -0.45)
+collision_layer = 256
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Gate/MonsterWall"]
+shape = SubResource("WallShape")
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="Gate" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6, -20)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 12.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 17.0
+
+[node name="Garage1" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.6, 3.7, 10.4)
+light_color = Color(0.86, 0.95, 1, 1)
+light_energy = 3.4
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 12.0
+
+[node name="Garage2" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 3.7, 10.4)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 3.6
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 12.0
+
+[node name="Desk" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 3, 10.6)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 1.4
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 6.0
+
+[node name="GarageFront" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 6.2, 1.2)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 5.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 14.0
+
+[node name="Shop" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.6, 2.4, 11.2)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 4.5
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 7.5
+
+[node name="ShopFront" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.6, 2.45, 3.4)
+light_color = Color(1, 0.88, 0.72, 1)
+light_energy = 4.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 10.0
+
+[node name="LeftSide" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.5, 4.6, -8.5)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 5.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 14.0
+
+[node name="RightSide" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.5, 4.6, -6.5)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 5.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 14.0
+
+[node name="Lounge" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.4, 11.8)
+light_color = Color(1, 0.6, 0.32, 1)
+light_energy = 3.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+omni_range = 8.0
+
+[node name="FloodLeft" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(-0.4072, -0.282, 0.8687, 0, 0.9511, 0.3088, -0.9134, 0.1257, -0.3873, 20.6, 5.9, -10.4)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 30.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+spot_range = 34.0
+spot_angle = 62.0
+spot_angle_attenuation = 0.7
+
+[node name="FloodRight" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(-0.4072, 0.282, -0.8687, 0, 0.9511, 0.3088, 0.9134, 0.1257, -0.3873, -20.6, 5.9, -10.4)
+light_color = Color(1, 0.74, 0.46, 1)
+light_energy = 30.0
+distance_fade_enabled = true
+distance_fade_begin = 70.0
+distance_fade_length = 30.0
+spot_range = 34.0
+spot_angle = 62.0
+spot_angle_attenuation = 0.7
+
+[editable path="Yard"]
+[editable path="Garage"]
+[editable path="Shop"]
+[editable path="Gate/Left/Model"]
+[editable path="Gate/Right/Model"]

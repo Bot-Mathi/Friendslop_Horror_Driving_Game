@@ -23,7 +23,7 @@ void vertex() {
 }
 
 // UV.x is the distance to the edge of the road, and UV.y is how muddy it is
-// UV2.x is the distance to the edge of the trail
+// UV2.x is the distance to the edge of the trail, and UV2.y is the distance to the edge of the dirt around the buildings
 void fragment() {
 	// These go from -0.5 to 0.5
 	float huge_noise = texture(noise, ground_position / 70.0).r - 0.5;
@@ -35,6 +35,10 @@ void fragment() {
 	float road = UV.x + (big_noise + small_noise) * road_edge_noise;
 	float mud = UV.y + small_noise * 0.12 + tiny_noise * 0.08;
 	float trail = UV2.x + (big_noise + small_noise) * 1.5 + tiny_noise;
+	// Only the minimap's camera has no perspective. The dirt around the buildings is not on the map, so you have to find them yourself
+	if (PROJECTION_MATRIX[3][3] == 1.0 && UV2.y < 3.0) {
+		trail = 10.0;
+	}
 
 	// Grass and mud both have two colors that slowly change into each other
 	vec3 grass = mix(grass_color, old_grass_color, smoothstep(-0.2, 0.25, huge_noise + small_noise * 0.4));

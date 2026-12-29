@@ -7,13 +7,14 @@ extends Node
 # load_forest.rpc() runs load_forest for everyone, and rpc_id(1) only runs it for the host
 
 signal everyone_loaded
-signal choices_changed # Someone chose another vehicle or color, or is ready
+signal choices_changed # Someone chose another vehicle or color, is ready, or got a person
 
 const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
 
 const PORT = 7777 # The "door" on the host's computer that the others connect through
 const MAX_PLAYERS = 8
 const SEARCH_PORT = 7778 # Here the host hears the players on the same network who look for a game
+const PEOPLE = ["Beanie", "Raincoat", "Worker"] # The people in Player.glb. Each one has a body and a head, like Beanie_Body and Beanie_Head
 const SEARCH_TEXT = "Driving Horror" # What they send, so the host knows that it comes from this game
 
 var map_seed : int = randi() # The host sends this to everyone, so they all make the same map
@@ -24,13 +25,17 @@ var show_monsters : bool = true # The checkbox in the lobby. Shows the monsters 
 # The numbers are places in the lists in VehicleChoices.gd
 var choices = {1: [0, 0, false]}
 
+# Which of the PEOPLE each player is. The host picks it, and sends it to everyone
+var people = {1: PEOPLE.pick_random()}
+var _free_people = [] # The people that nobody is yet, in random order. Only the host uses this
+
 var _map_checks = {} # The map check from each player that is done making the map. Only the host uses this
 
 var _searches = PacketPeerUDP.new() # The messages from players who look for a game. Only the host uses this
 var _game_number : int # Tells this game apart from the others on the network
 
 func _ready():
-	multiplayer.peer_connected.connect(send_choice)
+	multiplayer.peer_connected.connect(player_joined)
 	multiplayer.peer_disconnected.connect(player_left)
 	multiplayer.connected_to_server.connect(open_lobby)
 	multiplayer.server_disconnected.connect(leave_game) # The host closed the game
@@ -44,8 +49,9 @@ func host_game() -> Error:
 	var error = peer.create_server(PORT, MAX_PLAYERS - 1) # The host is a player too
 	if error == OK:
 		multiplayer.multiplayer_peer = peer
-		_searches.bind(SEARCH_PORT)
+		_searches.bind(SEARCH_PORT, "0.0.0.0") # Hears all networks this computer is on
 		_game_number = randi()
+		give_person(1)
 		open_lobby()
 	return error
 
@@ -62,6 +68,8 @@ func open_lobby():
 func leave_game():
 	_map_checks.clear()
 	choices.clear()
+	people.clear()
+	_free_people.clear()
 	maps_were_different = false
 	_searches.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -74,8 +82,35 @@ func get_players() -> Array:
 	ids.sort()
 	return ids
 
-func player_left(_id : int):
+func player_joined(id : int):
+	send_choice(id)
+	if multiplayer.is_server():
+		give_person(id)
+
+func player_left(id : int):
 	check_loaded() # Maybe they were the last one we waited for
+	if multiplayer.is_server() and id in people:
+		_free_people.append(people[id]) # So the next one who joins can be this person
+		people.erase(id)
+
+# ---- Who the players look like ----
+
+# Everyone is a different person, until all the people are taken. Then it starts over
+func give_person(id : int):
+	if _free_people.is_empty():
+		_free_people = PEOPLE.duplicate()
+		_free_people.shuffle()
+	people[id] = _free_people.pop_back()
+	set_people.rpc(people)
+
+@rpc("call_local")
+func set_people(all_people : Dictionary):
+	people = all_people
+	choices_changed.emit()
+
+# The first person is only used in the short moment before the host has told us
+func get_person(id : int) -> String:
+	return people.get(id, PEOPLE[0])
 
 # ---- Games on the same network ----
 
@@ -148,7 +183,7 @@ func check_loaded():
 	if is_same_map:
 		start_playing.rpc()
 	else:
-		back_to_lobby.rpc()
+		back_to_lobby.rpc(true)
 
 @rpc("call_local")
 func start_playing():
@@ -156,9 +191,9 @@ func start_playing():
 
 # You are still connected, so the host can start again
 @rpc("call_local")
-func back_to_lobby():
+func back_to_lobby(different_maps : bool):
 	multiplayer.multiplayer_peer.refuse_new_connections = false
-	maps_were_different = true
+	maps_were_different = different_maps
 	for id in choices:
 		choices[id][2] = false # Nobody is ready anymore
 	open_lobby()
