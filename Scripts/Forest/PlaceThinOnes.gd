@@ -20,6 +20,13 @@ func is_free(pos : Vector2) -> bool:
 func is_near_garage(pos : Vector3) -> bool:
 	return Vector2(pos.x, pos.z).distance_to(map._building_positions[0]) < garage_distance
 
+# Meters to the middle of the closest road
+func get_road_distance(pos : Vector2) -> float:
+	var distance = INF
+	for i in range(0, map._road_points.size(), 10): # They are 1 meter apart, so every tenth point is enough
+		distance = min(distance, pos.distance_to(map._road_points[i]))
+	return distance
+
 # The direction from the closest road and into the forest
 func get_way_from_road(pos : Vector3) -> Vector3:
 	var flat_pos = Vector2(pos.x, pos.z)

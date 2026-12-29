@@ -6,7 +6,7 @@ extends Node
 #
 # The host decides what is funny, and save_clip tells the others. Each thing that happens gives points,
 # and things that happen close to each other add up. Everyone saves the clip from their own computer.
-# To make something new count, add it to look_at_player or look_at_car, and call add_points
+# To make something new count, add it to one of the look_at functions, and call add_points
 
 const THINGS = ["Car", "Policeman", "ThinOne", "Player", "Part"] # Everything in these groups is filmed. The doll is a part
 const PICTURES_PER_SECOND = 20.0
@@ -14,6 +14,7 @@ const LONGEST_CLIP = 15.0 # Seconds. The kill of the policeman fits in it
 const TIME_BEFORE = 3.0 # How many seconds before the moment the clip starts
 const TIME_AFTER = 3.0 # The clip ends when nothing has happened for this long
 const SAME_PLACE = 30.0 # Things that happen closer to each other than this are in the same clip
+const WAIT_TIME = 0.5 # Your friends' computers are a bit behind. Without this break, the same crash could count twice
 
 @export var clip_count : int = 5 # Only the best clips are saved
 @export var film_distance : float = 60.0 # Things further away than this from all the players are not filmed
@@ -23,11 +24,20 @@ const SAME_PLACE = 30.0 # Things that happen closer to each other than this are 
 @export var big_damage : float = 10.0 # HP lost at once. It gives one point for each HP
 @export var long_airtime : float = 1.0 # Seconds a car has to be in the air
 @export var airtime_points : float = 40.0 # For each second
-@export var crash_points : float = 3.0 # For each m/s the car lost
+@export var long_skater_airtime : float = 0.7 # The same for a player on rollerblades. A normal jump is about 0.5
+@export var skater_airtime_points : float = 15.0
+@export var crash_points : float = 3.0 # For each m/s the car lost. A skater who holds on to the car gets the same
+@export var knocked_over_points : float = 30.0 # A car hit you, or you hit something on the rollerblades
 @export var thrown_out_points : float = 40.0 # Fell or jumped out of a moving car
+@export var tazed_points : float = 40.0 # Also when you sit in a car
+@export var emp_points : float = 40.0 # The EMP killed the battery while someone sat in the car
+@export var chase_points : float = 5.0 # For each second the police chase a car
+@export var chase_distance : float = 25.0 # But only when they are closer than this
+@export var chase_speed : float = 5.0 # And when both cars drive faster than this, in m/s
 @export var caught_points : float = 60.0
 @export var saved_points : float = 80.0 # Got away from a monster
 @export var doll_points : float = 40.0 # She jumped on a face
+@export var doll_move_points : float = 5.0 # Each time she moves to a new place on a car
 @export var death_points : float = 50.0
 
 var clips = [] # The best one is first
@@ -37,8 +47,12 @@ var _models = {} # The models inside each thing, so we don't have to find them e
 
 # Only the host uses these
 var _moments = [] # What is happening right now
-var _players_before = {} # How each player was in the last frame
-var _airtimes = {} # Seconds each car has been in the air
+var _players_before = {} # How each player was the last time we looked
+var _waits = {} # Seconds until we look at each player again
+var _airtimes = {} # Seconds each car and skater has been in the air
+var _grips = {} # The car each skater held on to last, and how many seconds ago it was
+var _dead_batteries = {} # If the battery in each car was dead in the last frame
+var _doll_places = {} # Where each doll was in the last frame
 
 func _ready():
 	set_physics_process(false) # It starts when everyone is here
@@ -54,9 +68,14 @@ func _physics_process(delta: float) -> void:
 
 	if multiplayer.is_server():
 		for player in get_tree().get_nodes_in_group("Player"):
-			look_at_player(player)
+			look_at_player(player, delta)
+			look_at_skater(player, delta)
 		for car in get_tree().get_nodes_in_group("Car"):
 			look_at_car(car, delta)
+		for police in get_tree().get_nodes_in_group("Police"):
+			look_at_chase(police, delta)
+		for doll in get_tree().get_nodes_in_group("Doll"):
+			look_at_doll(doll)
 		finish_moments(delta)
 
 # ---- Filming ----
@@ -96,41 +115,89 @@ func get_pose(thing : Node3D) -> Dictionary:
 
 # ---- What is funny. Only the host does this ----
 
-func look_at_player(player : CharacterBody3D):
+func look_at_player(player : CharacterBody3D, delta : float):
+	if player.caught_by != null:
+		add_points(player, 0.0) # 0 just keeps filming while the monster has them
+	_waits[player] = _waits.get(player, 0.0) - delta
+	if _waits[player] > 0:
+		return
+
 	var before = _players_before.get(player)
-	_players_before[player] = {"health": player.health, "driving": player.driving, "caught_by": player.caught_by, "doll": player.doll}
+	var is_tazed = player.is_tazed or (player.driving and player.car.stun_time > 0)
+	_players_before[player] = {"health": player.health, "driving": player.driving, "is_down": player.is_down,
+		"is_tazed": is_tazed, "caught_by": player.caught_by, "doll": player.doll}
 	if before == null:
 		return
 
+	var points = 0.0
 	if before.health - player.health > big_damage:
-		add_points(player, before.health - player.health)
+		points += before.health - player.health
 	if player.is_dead and before.health > 0:
-		add_points(player, death_points)
+		points += death_points
 	if player.is_down and before.driving:
-		add_points(player, thrown_out_points)
+		points += thrown_out_points
+	elif player.is_down and not before.is_down and before.caught_by == null: # You also fall when a monster lets go of you
+		points += knocked_over_points
+	if is_tazed and not before.is_tazed:
+		points += tazed_points
 	if player.doll != null and before.doll == null:
-		add_points(player, doll_points)
+		points += doll_points
+	if player.caught_by != null and before.caught_by == null:
+		points += caught_points
+	if player.caught_by == null and before.caught_by != null and not player.is_dead:
+		points += saved_points
 
-	if player.caught_by != null:
-		add_points(player, caught_points if before.caught_by == null else 0.0) # 0 just keeps filming while the monster has them
-	elif before.caught_by != null and not player.is_dead:
-		add_points(player, saved_points)
+	if points > 0:
+		add_points(player, points)
+		_waits[player] = WAIT_TIME
+
+func look_at_skater(player : CharacterBody3D, delta : float):
+	var is_skating = player.SKATING.rollerblades != null and not player.driving and not player.is_down and player.caught_by == null
+	count_airtime(player, is_skating and player._floor_timer < 0, long_skater_airtime, skater_airtime_points, delta)
+
+	if player.SKATING.vehicle != null:
+		_grips[player] = {"car": player.SKATING.vehicle, "time": 0.0}
+	elif player in _grips:
+		_grips[player].time += delta
 
 func look_at_car(car : RigidBody3D, delta : float):
 	if not car in _airtimes:
-		_airtimes[car] = 0.0
 		car.get_node("Damage").crash.connect(car_crashed.bind(car))
+	count_airtime(car, is_in_air(car), long_airtime, airtime_points if has_player(car) else 0.0, delta)
 
-	if is_in_air(car):
-		_airtimes[car] += delta
-	else:
-		if _airtimes[car] > long_airtime and has_player(car):
-			add_points(car, _airtimes[car] * airtime_points)
-		_airtimes[car] = 0.0
+	var is_dead = car.PARTS.battery_is_dead
+	if is_dead and not _dead_batteries.get(car, true) and has_player(car):
+		add_points(car, emp_points)
+	_dead_batteries[car] = is_dead
 
+# The points come when they land
+func count_airtime(star : Node3D, is_flying : bool, long_time : float, points : float, delta : float):
+	var airtime = _airtimes.get(star, 0.0)
+	_airtimes[star] = airtime + delta if is_flying else 0.0
+	if not is_flying and airtime > long_time and points > 0:
+		add_points(star, airtime * points)
+
+# You often lose your grip in the crash, so it also counts if you held on just before it
 func car_crashed(crash_speed : float, car : RigidBody3D):
 	if has_player(car):
 		add_points(car, crash_speed * crash_points)
+	for player in _grips:
+		if is_instance_valid(player) and _grips[player].time < 1.0 and _grips[player].car == car:
+			add_points(player, crash_speed * crash_points)
+
+func look_at_chase(police : RigidBody3D, delta : float):
+	var car = police.chased
+	if car == null or not has_player(car) or police.global_position.distance_to(car.global_position) > chase_distance:
+		return
+	if police.linear_velocity.length() > chase_speed and car.linear_velocity.length() > chase_speed:
+		add_points(car, chase_points * delta)
+
+# When she is on a car, she is inside one of the markers for her poses. She gets a new one each time she moves
+func look_at_doll(doll : RigidBody3D):
+	var place = doll.get_parent()
+	if doll._car != null and place != _doll_places.get(doll):
+		add_points(doll, doll_move_points)
+	_doll_places[doll] = place
 
 # A car that lies on its roof is not in the air
 func is_in_air(car : RigidBody3D) -> bool:

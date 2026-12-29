@@ -7,6 +7,7 @@ extends CharacterBody3D
 #    furthest away runs until they can walk together. If he sees a player on the way, he does 5c
 # 4: If someone sits there, he pulls them out. Then his ribcage opens, and spider legs come out and pull them in.
 #    It takes 10 seconds, and they die when the ribs close. If nobody sits there, he looks around for them
+#    If they stopped for a player who walks on the road, they do 5c right away
 # 5a: After a kill he turns human again, and walks back to the police car
 # 5b: If he sees nobody, he walks back to the police car
 # 5c: If he sees a player, he runs after them until they are far away, or have been hidden for a while.
@@ -205,6 +206,8 @@ func change_state(new_state : int):
 func get_state_text() -> String:
 	if state == SIT and police_car.chased != null:
 		return "2: Chasing a car"
+	if state == SIT and police_car.walker != null:
+		return "2: Stopping for a player"
 	if state == SIT:
 		return "1: Driving around" if police_car.target == null else "2: Driving to the EMP'ed car"
 	if state == RETURN:
@@ -265,7 +268,8 @@ func climb():
 
 	if multiplayer.is_server() and _time > DOOR_TIME:
 		if state == GET_OUT:
-			change_state.rpc(WALK)
+			_victim = police_car.walker # Null if they stopped for a car
+			change_state.rpc(WALK if _victim == null else RUN)
 		elif state == GET_IN:
 			change_state.rpc(SIT)
 

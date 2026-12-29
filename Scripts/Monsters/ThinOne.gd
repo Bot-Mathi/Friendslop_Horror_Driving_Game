@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 # The Thin One. He is as tall and thin as the pines, and only light can stop him. This is what he does:
-# 1: WANDER. He walks around between the trees, until a player comes inside his radius. He notices them from all sides
+# 1: WANDER. He walks around between the trees, not far from the roads, until a player comes inside his radius. He notices them from all sides
 # 2: STALK. He creeps towards the player, as long as they don't look directly at him
 # 3: ATTACK. The player looked directly at him, so he runs straight at them. He is faster than walking, but not than sprinting
 # 4: FLINCH. Light hits him, so he covers his face, and backs away to the side to get out of it. Then he tries again
@@ -46,6 +46,8 @@ const TURN_SPEED = 4.0
 const NETWORK_SMOOTHING = 10.0
 
 @export var hunt_distance : float = 60.0 # How far away he notices you
+@export var min_road_distance : float = 30.0 # When he walks around, he stays this many meters from the closest road
+@export var max_road_distance : float = 60.0
 @export var creep_speed : float = 2.0 # When he walks around or stalks you. The player walks 3.5
 @export var run_speed : float = 4.5 # When he attacks or flees. The player sprints 6.5
 @export var back_away_speed : float = 2.0
@@ -356,13 +358,19 @@ func sneak_around(delta : float):
 	turn_to(way, delta) # He looks at them all the time
 	move(way * clamp(too_far, -3, 3) - way.cross(Vector3.UP) * _side, creep_speed, delta)
 
+# He tries some random places around him, and takes the one that fits best with how far from the road he wants to be
 func get_random_goal() -> Vector3:
-	for i in 30: # Many of the random places don't fit
+	var road_distance = randf_range(min_road_distance, max_road_distance)
+	var goal = global_position + FOREST.get_way_from_road(global_position) * 10
+	var smallest_miss = INF
+	for i in 15:
 		var offset = Vector2.from_angle(randf_range(0, TAU)) * randf_range(15, 40)
 		var pos = Vector2(global_position.x, global_position.z) + offset
-		if FOREST.is_free(pos):
-			return FOREST.map.get_ground_point(pos)
-	return global_position + FOREST.get_way_from_road(global_position) * 10
+		var miss = abs(FOREST.get_road_distance(pos) - road_distance)
+		if miss < smallest_miss and FOREST.is_free(pos):
+			goal = FOREST.map.get_ground_point(pos)
+			smallest_miss = miss
+	return goal
 
 # If something is in the way, he follows the side of it for a moment
 func move(direction : Vector3, speed : float, delta : float):

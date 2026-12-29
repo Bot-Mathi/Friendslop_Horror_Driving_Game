@@ -37,16 +37,20 @@ func add_players():
 		var choice = Network.get_choice(ids[i])
 		if VehicleChoices.VEHICLES[choice[0]] == VehicleChoices.ROLLERBLADES:
 			give_rollerblades(new_player, VehicleChoices.COLORS[choice[1]])
+			new_player.SKATING.put_on()
 	WAITING_SCREEN.hide()
 
-# If you chose them in the lobby, you wear them from the start
+# If you chose them in the lobby, you wear them from the start. You also get a pair each time you respawn
 func give_rollerblades(new_player : CharacterBody3D, color : Color):
 	var rollerblades = VehicleChoices.ROLLERBLADES.instantiate()
-	rollerblades.name = "Rollerblades" + new_player.name # The same name for everyone, so they can share it
+	new_player.SKATING.pairs += 1
+	rollerblades.name = "Rollerblades%s_%s" % [new_player.name, new_player.SKATING.pairs] # The same name for everyone, so they can share it
 	rollerblades.get_node("Rollerblades_Model").color = color
 	map.add_child(rollerblades)
 	new_player.take_part(rollerblades.get_path())
-	new_player.SKATING.put_on()
+
+func get_random_color() -> Color:
+	return VehicleChoices.COLORS.pick_random()
 
 func remove_player(id : int):
 	if has_node(str(id)):

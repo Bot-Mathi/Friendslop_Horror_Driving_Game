@@ -1,6 +1,6 @@
-[gd_resource type="ShaderMaterial" format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://ce4kkklxqavue"]
 
-[ext_resource type="Shader" path="res://Shaders/car_paint.gdshader" id="1_shader"]
+[ext_resource type="Shader" uid="uid://bp0w35i2pki0i" path="res://Shaders/car_paint.gdshader" id="1_shader"]
 
 [sub_resource type="Gradient" id="Black"]
 offsets = PackedFloat32Array(0)
@@ -19,6 +19,7 @@ gradient = SubResource("Paint")
 width = 1
 
 [resource]
+render_priority = 0
 shader = ExtResource("1_shader")
 shader_parameter/color_picture = SubResource("BlackPicture")
 shader_parameter/orm_picture = SubResource("PaintPicture")

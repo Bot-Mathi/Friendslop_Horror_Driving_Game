@@ -40,6 +40,7 @@ var rollerblades : RigidBody3D: # The ones on your feet. It is null if you don't
 			PLAYER.BODY.show_rollerblades(true, rollerblades.get_node("Rollerblades_Model").color)
 		else:
 			PLAYER.BODY.show_rollerblades(false)
+var pairs : int = 0 # How many pairs you got from the game. Each pair needs its own name (Players.gd)
 var is_pushing : bool = false # The Synchronizer node sends it to your friends, so they see the right animation
 var stamina_use : float = 0.0 # How much stamina the hill costs each second. Sprinting costs extra (PlayerMovement.gd)
 var _take_off_timer : float = 0.0

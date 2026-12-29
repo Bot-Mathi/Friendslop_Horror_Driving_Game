@@ -130,8 +130,7 @@ directional_shadow_max_distance = 60.0
 
 [node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage")]
 script = ExtResource("map")
-map_width = 600.0
-map_length = 600.0
+map_length = 500.0
 road_width = 7.0
 road_spacing = 90.0
 road_loops = 0.3
@@ -224,6 +223,7 @@ amount_on_mud = 0.8
 script = ExtResource("place_police_cars")
 map = NodePath("../Map")
 monster = ExtResource("8_8esar")
+start_count = 2
 most = 3
 minutes_between = 10.0
 
@@ -231,7 +231,7 @@ minutes_between = 10.0
 script = ExtResource("place_thin_ones")
 map = NodePath("../Map")
 monster = ExtResource("thin_one")
-start_count = 3
+start_count = 4
 most = 8
 
 [node name="Dolls" type="Node3D" parent="." unique_id=441500837 node_paths=PackedStringArray("map")]

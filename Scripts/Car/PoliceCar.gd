@@ -6,6 +6,7 @@ extends "res://Scripts/Car/car.gd"
 # Then they drive to it, and walk over to look inside. Policeman.gd is what they do on foot.
 # If the ring hits nobody, they chase the car they tried to hit. When they are close, they use the EMP again.
 # They give up after 30 seconds, when they crash, or if you turn everything off.
+# If they see a player walking on the road in front of them, they stop, get out and run after them.
 # While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
 # When no player is close enough to see them, they are put back in the car, so they never get stuck somewhere.
 # If it is stolen, they are put next to each other on the road instead. If the car gets stuck, it is moved to the road.
@@ -23,6 +24,7 @@ const POLICE = -1 # The driver and passenger when the policemen sit there. Playe
 @export var emp_brake : float = 4.0 # How fast a dead car stops, in m/s each second. Otherwise it could roll away down a hill
 @export var stop_distance : float = 10.0 # How close they park to the car they stopped
 @export var wait_time : float = 3.0 # Seconds before the policemen get out
+@export var walker_range : float = 25.0 # How far away they can see a player who walks on the road
 @export var lane : float = 1.6 # How far to the right of the middle of the road it drives
 @export var foot_view : float = 20.0 # On foot, they inspect every car that stands still and is closer than this
 @export var look_ahead : float = 7.0 # It steers towards a point on the road this many meters in front of it
@@ -41,6 +43,7 @@ var _road : PackedVector2Array # The points along the road it is driving on
 var _point : int = 0 # The point on the road it steers towards
 
 var target : RigidBody3D # The car the EMP killed. They have it until they sit in the police car again
+var walker : CharacterBody3D # The player on the road they stop for
 var chased : RigidBody3D # The car they chase
 var _suspect : RigidBody3D # The car they charged the EMP for. They chase it if the ring hits nobody
 var _trail : PackedVector2Array # Everywhere that car has been since then, so they can follow it
@@ -118,6 +121,7 @@ func set_police_inside(inside : bool):
 	set_collision_mask_value(9, inside) # The invisible wall in Don's gate. The players can drive through it
 	if inside:
 		target = null
+		walker = null
 		PARTS.battery_is_dead = false # Another police car may have killed it
 		switches["Lights"] = true
 		switches["Siren light"] = true
@@ -142,8 +146,12 @@ func _physics_process(delta: float) -> void:
 			chase()
 		if EMP.is_spreading():
 			kill_cars()
+		elif walker != null:
+			if linear_velocity.length() < 0.5 and handbrake_locked:
+				let_policemen_out()
 		elif target == null and chased == null:
 			look_for_cars()
+			look_for_walkers()
 		elif target != null and linear_velocity.length() < 0.5 and handbrake_locked:
 			_wait_timer += delta
 			if _wait_timer > wait_time:
@@ -214,6 +222,25 @@ func look_for_cars():
 			start_trail()
 			start_emp.rpc()
 			return
+
+# Players on foot or on rollerblades. They have to be on the road, and in front of the police car
+func look_for_walkers():
+	if _suspect != null or _policemen[0].state != Policeman.SIT:
+		return
+	for player in map.get_node("../Players").get_children():
+		if not player is CharacterBody3D or player.driving or player.is_down or player.caught_by != null:
+			continue
+		var pos = player.global_position
+		var is_near = global_position.distance_to(pos) < walker_range and to_local(pos).z < 0
+		if is_near and map.is_on_road(get_flat_position(player)) and not map.is_at_garage(pos):
+			if not _policemen[0].is_blocked(player.CAMERA.global_position, 1.2, self): # Trees and cars can hide them
+				stop_for.rpc(player.get_path())
+				return
+
+# Runs for everyone
+@rpc("any_peer", "call_local")
+func stop_for(player_path : NodePath):
+	walker = get_node(player_path)
 
 # The ring kills every car it reaches. They drive to the first one
 func kill_cars():
@@ -333,8 +360,9 @@ func brake_target(delta : float):
 func let_policemen_out():
 	set_police_inside.rpc(false)
 	for man in _policemen:
-		man.inspect(target)
-	_inspected.append(target)
+		man.inspect(self if target == null else target)
+	if target != null:
+		_inspected.append(target)
 
 # They wait for each other, so they always do the next thing together
 func are_policemen(state : int) -> bool:
@@ -435,6 +463,8 @@ func get_chase_speed() -> float:
 
 # It waits until the dead car stands still. Then it stops close to it, or at the closest place on the road
 func is_stopping() -> bool:
+	if walker != null:
+		return true
 	if target == null:
 		return false
 	if handbrake_locked:

@@ -719,11 +719,11 @@ func die():
 
 func _on_respawn_button_pressed():
 	if is_dead: # Otherwise you pressed the button twice
-		respawn.rpc()
+		respawn.rpc(get_parent().get_random_color()) # Only you pick the color, so everyone gets the same
 
-# You wake up where you started the game
+# You wake up where you started the game, with new rollerblades on your belt
 @rpc("any_peer", "call_local")
-func respawn():
+func respawn(rollerblades_color : Color):
 	health = MAX_HEALTH
 	BODY.show()
 	stand_up()
@@ -734,6 +734,8 @@ func respawn():
 	_relative_yaw = rotation.y
 	_relative_pitch = 0
 	CAMERA_POSITION.global_rotation = Vector3(0, _relative_yaw, 0)
+	get_parent().give_rollerblades(self, rollerblades_color)
+	put_away()
 	if is_multiplayer_authority():
 		DEATH_SCREEN.hide()
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)

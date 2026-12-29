@@ -290,6 +290,9 @@ func get_distance_to_building(number : int, pos : Vector2) -> float:
 	var outside = Vector2(abs(way.cross(to_road)), abs(way.dot(to_road))) - YARD_SIZE / 2
 	return outside.max(Vector2.ZERO).length()
 
+func is_on_road(pos : Vector2) -> bool:
+	return is_inside(pos) and _road_distances[get_index_near(pos)] < road_width / 2
+
 # Inside Don's fence, or right outside it. The monsters can't hurt you there
 func is_at_garage(pos : Vector3) -> bool:
 	return get_distance_to_building(0, Vector2(pos.x, pos.z)) == 0
