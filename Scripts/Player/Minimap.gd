@@ -2,7 +2,7 @@ extends Control
 
 # The camera hangs high above the forest and takes one picture of all of it when the game starts.
 # After that we only move the picture, because filming the forest all the time is slow. North is always up.
-# The camera is higher than the trees can be seen from, so they don't cover the roads on the map
+# It only sees layer 3, and only the ground is on that layer, so buildings, cars and loot are never in the picture
 
 const CAMERA_HEIGHT = 200.0
 const DOT_RADIUS = 5.0
@@ -33,14 +33,6 @@ func _ready():
 	CAMERA.position = Vector3.UP * CAMERA_HEIGHT
 	CAMERA.size = MAP.map_length
 	PICTURE.size = Vector2(MAP.map_width, MAP.map_length) * get_pixels_per_meter()
-
-	# The cars move, so they can't be in the picture
-	var cars = get_tree().get_nodes_in_group("Car")
-	for car in cars:
-		car.hide()
-	await RenderingServer.frame_post_draw # Now the picture is taken
-	for car in cars:
-		car.show()
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("map"):

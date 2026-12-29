@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Tools/Rollerblade.glb" id="model"]
+[ext_resource type="Script" path="res://Scripts/Car/PaintColor.gd" id="paint"]
+[ext_resource type="Material" path="res://Scenes/Items/Rollerblade_Paint.tres" id="paint_material"]
+
+[node name="Rollerblade" instance=ExtResource("model")]
+script = ExtResource("paint")
+
+[node name="Rollerblade" parent="." index="0"]
+surface_material_override/0 = ExtResource("paint_material")

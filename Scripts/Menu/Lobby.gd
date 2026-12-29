@@ -84,6 +84,8 @@ func show_paper():
 	else:
 		READY_BUTTON.text = "NOT READY" if choice[2] else "READY"
 		HELP_TEXT.text = "Get out again" if choice[2] else "Get in and turn on the lights"
+		if SPOTS[0].has_rollerblades():
+			HELP_TEXT.text = "Take them off again" if choice[2] else "Put them on"
 
 func show_info(player_count : int):
 	INFO_TEXT.text = str(player_count) + " of " + str(Network.MAX_PLAYERS) + " players"

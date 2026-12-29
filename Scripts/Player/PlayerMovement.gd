@@ -115,6 +115,7 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var ANIMATION_PLAYER = $AnimationPlayer
 @onready var PLAYER_ANIMATION = $PlayerAnimation
 @onready var BODY = $Body
+@onready var SKATING = $Skating # The rollerblades
 @onready var CROUCH_SHAPECAST = $ShapeCast3D
 @onready var RAYCAST_VISION = $Neck/Camera3D/RayCast3D
 @onready var PART_RAY = $Neck/Camera3D/PartRay # Only sees the loose parts, also when they lie under a vehicle
@@ -222,6 +223,8 @@ func _input(event: InputEvent) -> void:
 			get_sell_place().ask_to_sell.rpc_id(1)
 		elif get_storage() != null:
 			use_storage()
+		elif SKATING.can_put_on():
+			SKATING.ask_to_put_on.rpc_id(1)
 
 # Getting in and out takes a second. It stops if you let go of E, or if the car drives away from you
 func hold_door(delta : float):
@@ -492,6 +495,7 @@ func turn_flashlight(on : bool):
 
 func drop_everything():
 	drop_part()
+	SKATING.drop()
 	if doll != null: # You are dead or left the game, so she lets go
 		doll.fly_off(Vector3.UP * 4)
 	for thing in belt:
@@ -756,17 +760,21 @@ func hit_by_car(new_car : RigidBody3D):
 	if not is_multiplayer_authority() or driving or is_down or caught_by != null or hit_velocity.length() < SAFE_EXIT_SPEED:
 		return
 
-	take_damage(hit_velocity.length() * 3.6 * CRASH_DAMAGE)
+	_hit_by = new_car
+	add_collision_exception_with(_hit_by)
+	get_knocked_over(hit_velocity, hit_velocity.length())
+	velocity.y = HIT_UP_SPEED
+
+# A car hit you, or you hit something on the rollerblades. The crash speed decides how much it hurts
+func get_knocked_over(new_velocity : Vector3, crash_speed : float):
+	take_damage(crash_speed * 3.6 * CRASH_DAMAGE)
 	drop_part.rpc()
 	if _is_crouching:
 		_holding_crouch = false
 		crouching(false)
-	_hit_by = new_car
-	add_collision_exception_with(_hit_by)
-	fall_down(hit_velocity)
-	velocity.y = HIT_UP_SPEED
-	# The position is at the feet, so move it up and back to get the stomach in front of the car
-	global_position += Vector3.UP - hit_velocity.normalized()
+	fall_down(new_velocity)
+	# The position is at the feet, so move it up and back to get the stomach in front of what you hit
+	global_position += Vector3.UP - new_velocity.normalized()
 
 func fall_down(car_velocity : Vector3):
 	is_down = true
@@ -955,6 +963,7 @@ func _physics_process(delta: float) -> void:
 	hold_door(delta)
 	put_on_part(delta)
 	pull_off_doll(delta)
+	SKATING.hold_take_off(delta)
 	update_interact_text()
 	update_handbrake_text()
 	HEALTH_TEXT.text = str(ceili(health)) + " HP"
@@ -976,6 +985,8 @@ func _physics_process(delta: float) -> void:
 	elif not driving:
 		if _held_door != null:
 			walk_to_door(delta)
+		elif SKATING.rollerblades != null:
+			SKATING.skate(delta)
 		else:
 			walk(delta)
 	elif driving:
@@ -993,13 +1004,15 @@ func sit_in_car():
 	CAMERA_POSITION.global_basis = (seat.global_basis * Basis(Vector3.UP, _relative_yaw))
 	CAMERA.rotation.x = _relative_pitch
 
-func walk(delta : float):
-	# Add the gravity.
+# Add the gravity.
+func fall(delta : float):
 	if velocity.y > 0:
 		velocity += get_gravity() * delta * JUMP_GRAVITY
 	elif not is_on_floor():
 		velocity += get_gravity() * delta * FALL_GRAVITY
 
+func walk(delta : float):
+	fall(delta)
 	jump(delta)
 
 	# Get the input direction and handle the movement/deceleration.
@@ -1052,8 +1065,12 @@ func can_sprint() -> bool:
 	return Input.is_action_pressed("sprint") and Input.get_axis("forward", "back") < 0
 
 func update_stamina(delta : float):
+	var stamina_use = SKATING.stamina_use # Uphill on the rollerblades
+	SKATING.stamina_use = 0.0 # It gets a new number each time you push. Otherwise it would continue after you take them off
 	if _is_sprinting:
-		_stamina -= delta
+		stamina_use += 1.0
+	if stamina_use > 0:
+		_stamina -= stamina_use * delta
 	else:
 		_stamina += STAMINA_REGAIN * delta
 	_stamina = clamp(_stamina, 0.0, MAX_STAMINA)
@@ -1074,7 +1091,7 @@ func move_head(delta : float):
 
 	var head = Vector3.ZERO
 	if not driving and not is_down:
-		if is_on_floor():
+		if is_on_floor() and SKATING.rollerblades == null:
 			var bob = BOB_SIZE * velocity.length()
 			head.y = sin(_walk_distance * BOB_PER_METER) * bob
 			head.x = sin(_walk_distance * BOB_PER_METER / 2) * bob # Once to each side for every two steps
@@ -1090,7 +1107,8 @@ func move_head(delta : float):
 		CAMERA.position = head + CAMERA_POSITION.global_basis.inverse() * Vector3.DOWN * _kneel_depth
 	if _held_door != null:
 		CAMERA.position = get_climb_offset()
-	CAMERA.fov = lerp(CAMERA.fov, FOV_SPRINT if _is_sprinting else FOV_DEFAULT, 6 * delta)
+	var is_fast = _is_sprinting or (SKATING.rollerblades != null and not driving and velocity.length() > SPEED_SPRINT)
+	CAMERA.fov = lerp(CAMERA.fov, FOV_SPRINT if is_fast else FOV_DEFAULT, 6 * delta)
 
 func update_interact_text():
 	if is_reading:
@@ -1120,6 +1138,12 @@ func update_interact_text():
 		return
 	if has_big_part() or cables != null:
 		INTERACT_TEXT.text = "PRESS (G) TO DROP"
+		return
+	if not can_interact() and SKATING.can_put_on():
+		INTERACT_TEXT.text = "PRESS (E) TO PUT ON"
+		return
+	if SKATING.can_take_off():
+		INTERACT_TEXT.text = "HOLD (E) TO TAKE OFF"
 		return
 
 	INTERACT_TEXT.visible = _held_door == null and can_interact()

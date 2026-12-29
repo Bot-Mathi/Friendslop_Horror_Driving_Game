@@ -14,7 +14,7 @@ const RAISE_TIME = 0.35 # Seconds it takes to get it up in front of you
 const GROUND_LAYERS = [2 + 128, 33] # The collision layer and mask when it lies on the ground. Only loose parts are on 128
 const STORED_LAYERS = [64, 0] # The same in a trunk. Nothing can hit it there, but the player can look at it
 
-const SMALL_THINGS = ["Flashlight", "Crowbar", "Frying_Pan", "Cables", "Headlight", "Side_Mirror", "Number_Plate", "Horn", "Wiper", "Key"]
+const SMALL_THINGS = ["Flashlight", "Crowbar", "Frying_Pan", "Cables", "Headlight", "Side_Mirror", "Number_Plate", "Horn", "Wiper", "Key", "Rollerblades"]
 
 @export var type : String # The name of the part, like "Engine"
 var is_dead : bool = false # Only for batteries

@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Replay/Replay.gd" id="replay"]
+[ext_resource type="Shader" path="res://Shaders/wildlife_camera.gdshader" id="wildlife_camera"]
+
+[sub_resource type="ShaderMaterial" id="FilmMaterial"]
+shader = ExtResource("wildlife_camera")
+
+[node name="Replay" type="Node"]
+script = ExtResource("replay")
+
+[node name="Camera" type="Camera3D" parent="."]
+physics_interpolation_mode = 2
+
+[node name="Flash" type="SpotLight3D" parent="Camera"]
+light_energy = 3.0
+light_specular = 0.2
+spot_range = 45.0
+spot_attenuation = 0.6
+spot_angle = 50.0
+
+[node name="Screen" type="CanvasLayer" parent="."]
+layer = 9
+
+[node name="Film" type="ColorRect" parent="Screen"]
+material = SubResource("FilmMaterial")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Screen"]
+offset_left = 40.0
+offset_top = 28.0
+offset_right = 440.0
+offset_bottom = 68.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = "WILDLIFE CAMERA 1"
+
+[node name="SkipText" type="Label" parent="Screen"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -340.0
+offset_top = -64.0
+offset_right = -40.0
+offset_bottom = -28.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+text = "PRESS (SPACE) TO SKIP"
+horizontal_alignment = 2

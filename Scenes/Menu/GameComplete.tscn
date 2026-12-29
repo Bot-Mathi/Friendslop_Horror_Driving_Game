@@ -1,11 +1,14 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Scripts/Menu/GameComplete.gd" id="game_complete"]
+[ext_resource type="PackedScene" path="res://Scenes/Replay/Replay.tscn" id="replay"]
 
 [node name="GameComplete" type="CanvasLayer"]
 process_mode = 3
 layer = 10
 script = ExtResource("game_complete")
+
+[node name="Replay" parent="." instance=ExtResource("replay")]
 
 [node name="Background" type="ColorRect" parent="."]
 anchors_preset = 15
@@ -50,3 +53,4 @@ theme_override_font_sizes/font_size = 24
 text = "Back to the lobby"
 
 [connection signal="pressed" from="Background/Center/Box/LobbyButton" to="." method="_on_lobby_button_pressed"]
+[connection signal="finished" from="Replay" to="." method="_on_replay_finished"]

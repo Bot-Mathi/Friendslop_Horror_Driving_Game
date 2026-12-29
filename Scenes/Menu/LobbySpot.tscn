@@ -5,6 +5,7 @@
 [ext_resource type="FontFile" path="res://Fonts/BarlowCondensed-Bold.woff2" id="bold"]
 [ext_resource type="FontFile" path="res://Fonts/BarlowCondensed-Medium.woff2" id="medium"]
 [ext_resource type="Script" path="res://Scripts/Player/PlayerModel.gd" id="player_model"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Rollerblade.tscn" id="rollerblade"]
 
 [node name="LobbySpot" type="Node3D"]
 visible = false
@@ -15,6 +16,25 @@ script = ExtResource("player_model")
 
 [node name="StandingPlace" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.45, 0, -1.3)
+
+[node name="Foot_L" type="BoneAttachment3D" parent="Person/Skeleton/Skeleton3D"]
+visible = false
+bone_name = "Foot_L"
+bone_idx = 45
+
+[node name="Rollerblade" parent="Person/Skeleton/Skeleton3D/Foot_L" instance=ExtResource("rollerblade")]
+transform = Transform3D(0.999555, -0.00689109, -0.029003, -0.029003, -0.449703, -0.892707, -0.00689109, 0.893151, -0.449703, 0.0104504, 0.0293904, -0.0590169)
+
+[node name="Foot_R" type="BoneAttachment3D" parent="Person/Skeleton/Skeleton3D"]
+visible = false
+bone_name = "Foot_R"
+bone_idx = 48
+
+[node name="Rollerblade" parent="Person/Skeleton/Skeleton3D/Foot_R" instance=ExtResource("rollerblade")]
+transform = Transform3D(0.999555, 0.00689109, 0.029003, 0.029003, -0.449703, -0.892707, 0.00689109, 0.893151, -0.449703, -0.0104504, 0.0293904, -0.0590169)
+
+[node name="RollerbladesPlace" type="Marker3D" parent="."]
+transform = Transform3D(0.866, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866, 0.6, 0.175, -0.1)
 
 [node name="NameText" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
@@ -40,3 +60,5 @@ font = ExtResource("medium")
 font_size = 36
 outline_size = 12
 vertical_alignment = 0
+
+[editable path="Person"]

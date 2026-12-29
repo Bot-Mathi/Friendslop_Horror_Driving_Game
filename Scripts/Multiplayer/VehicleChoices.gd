@@ -3,10 +3,13 @@ extends Object
 # The vehicles and the colors you can choose in the lobby.
 # Add a new one to the lists, and then both the lobby and the forest know it
 
+const ROLLERBLADES = preload("res://Scenes/Items/Rollerblades.tscn") # Not a real vehicle. You wear them on your feet (Skating.gd)
+
 const VEHICLES = [
 	preload("res://Scenes/Car/Car.tscn"),
 	preload("res://Scenes/Car/Vespa.tscn"),
 	preload("res://Scenes/Car/PoliceCar.tscn"), # Only the black part gets the color. The doors are always white
+	ROLLERBLADES,
 ]
 
 const COLORS = [

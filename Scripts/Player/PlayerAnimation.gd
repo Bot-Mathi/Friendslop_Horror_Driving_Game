@@ -11,6 +11,7 @@ const REACH_TIME = 0.6 # Seconds the hand needs from the wheel to the handbrake 
 const MAX_HEAD_PITCH = 50.0 # How many degrees your friends' heads turn up and down
 const MAX_HEAD_YAW = 75.0 # The same, but to the sides
 const VESPA_ANIMATIONS = preload("res://Scenes/Player/VespaAnimations.tres")
+const SKATING_ANIMATIONS = preload("res://Scenes/Player/SkatingAnimations.tres")
 const HOLD_BOOK = preload("res://Scenes/Player/HoldBook.tres") # A pose with both hands on the book
 const HOLD_THING = preload("res://Scenes/Player/HoldThing.tres") # Only the right arm, with something in the hand
 
@@ -38,6 +39,7 @@ func _ready():
 	if is_multiplayer_authority():
 		HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	BODY_ANIMATION.add_animation_library("Vespa", VESPA_ANIMATIONS)
+	BODY_ANIMATION.add_animation_library("Skating", SKATING_ANIMATIONS)
 	BODY_ANIMATION.mixer_applied.connect(move_to_handbrake) # Runs each time the animation has moved the body
 	BODY_ANIMATION.mixer_applied.connect(hold_book)
 	BODY_ANIMATION.mixer_applied.connect(carry_part.bind(SKELETON))
@@ -54,10 +56,14 @@ func _process(delta: float) -> void:
 	HANDS.visible = only_hands or (PLAYER.is_dragged and is_multiplayer_authority()) # You can still use your flashlight
 	BELT.visible = not only_hands
 	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only_hands else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	BODY.position.y = PLAYER.SKATING.HEIGHT if on_foot and PLAYER.SKATING.rollerblades != null else 0.0
 	if on_foot:
 		var yaw = lerp_angle(BODY.global_rotation.y, PLAYER._relative_yaw, PLAYER.NETWORK_SMOOTHING * delta)
 		BODY.global_rotation = Vector3(0, yaw, 0)
-		walk()
+		if PLAYER.SKATING.rollerblades != null and PLAYER._held_door == null:
+			skate()
+		else:
+			walk()
 	else:
 		if PLAYER.is_down:
 			BODY.global_rotation = Vector3(0, PLAYER._fly_yaw, 0)
@@ -101,6 +107,16 @@ func walk():
 	if PLAYER._is_crouching:
 		animation = "CrouchWalk" if speed > 0.3 else "Crouch"
 	BODY_ANIMATION.play(animation, BLEND_TIME, animation_speed)
+
+func skate():
+	var animation_speed = PLAYER.SKATING.SPRINT if PLAYER._is_sprinting else 1.0
+	HANDS_ANIMATION.play("Walk" if PLAYER.SKATING.is_pushing else "Idle", BLEND_TIME, animation_speed)
+	if PLAYER._floor_timer < 0:
+		BODY_ANIMATION.play("Jump", BLEND_TIME)
+	elif PLAYER._is_crouching:
+		BODY_ANIMATION.play("Crouch", BLEND_TIME)
+	else:
+		BODY_ANIMATION.play("Skating/Push" if PLAYER.SKATING.is_pushing else "Skating/Roll", BLEND_TIME, animation_speed)
 
 # Climbs in or out of the car while you hold E.
 # The speed is 0, because the timer decides the time. The animations are 1 second long
@@ -232,3 +248,10 @@ func crash():
 	if is_on_vespa():
 		animation = "Vespa/CrashDriver" if PLAYER.is_driver else "Vespa/CrashPassenger"
 	BODY_ANIMATION.play(animation, 0.05)
+
+# When the replay films you (Replay.gd), you can see your own head and not the hands in front of your camera
+func show_whole_body():
+	PLAYER.get_node("UserInterface").hide()
+	PLAYER.CAMERA_POSITION.hide()
+	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

@@ -1,7 +1,5 @@
 [gd_scene format=3 uid="uid://gp4mf7alivvt"]
 
-[ext_resource type="PackedScene" path="res://Scenes/Items/Key.tscn" id="key"]
-[ext_resource type="Script" path="res://Scripts/Don/PlaceKey.gd" id="place_key"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/PoliceCar.tscn" id="8_8esar"]
 [ext_resource type="PackedScene" path="res://Scenes/Forest/Ambience.tscn" id="ambience"]
 [ext_resource type="PackedScene" path="res://Scenes/Props/Bush.tscn" id="bush"]
@@ -23,18 +21,21 @@
 [ext_resource type="PackedScene" uid="uid://brxsv4a0knbmx" path="res://Models/HighPoly/Foliage/Grass_Short.glb" id="grass_short"]
 [ext_resource type="PackedScene" uid="uid://ch20qcse6hrou" path="res://Models/HighPoly/Foliage/Grass_Tall.glb" id="grass_tall"]
 [ext_resource type="Material" uid="uid://dkx5n26g8ic8t" path="res://Models/HighPoly/Ground/Ground.tres" id="GroundMaterial"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Key.tscn" id="key"]
 [ext_resource type="BoxMesh" uid="uid://0kwjpgsitfdp" path="res://Models/HighPoly/Ground/RoadLine.tres" id="LineMesh"]
 [ext_resource type="PackedScene" uid="uid://ctfrxtmjwheur" path="res://Models/HighPoly/Props/Log.glb" id="log"]
 [ext_resource type="Script" uid="uid://divst3x0vmums" path="res://Scripts/Forest/MapGeneration.gd" id="map"]
 [ext_resource type="PackedScene" uid="uid://dcpj3ws2v40mt" path="res://Models/HighPoly/Foliage/Mushrooms.glb" id="mushrooms"]
 [ext_resource type="PackedScene" uid="uid://dap7p8f2rvbqo" path="res://Models/HighPoly/Trees/Pine_Old.glb" id="old"]
 [ext_resource type="Script" uid="uid://b87kytikoojmk" path="res://Scripts/Forest/PlaceDolls.gd" id="place_dolls"]
-[ext_resource type="Script" path="res://Scripts/Forest/PlacePoliceCars.gd" id="place_police_cars"]
+[ext_resource type="Script" uid="uid://c3vmgi201d0si" path="res://Scripts/Don/PlaceKey.gd" id="place_key"]
+[ext_resource type="Script" uid="uid://1grptegxtsjh" path="res://Scripts/Forest/PlacePoliceCars.gd" id="place_police_cars"]
 [ext_resource type="Script" uid="uid://dgift0rh8wrmn" path="res://Scripts/Forest/PlaceProps.gd" id="place_props"]
 [ext_resource type="Script" uid="uid://b0y7l1mdqcme" path="res://Scripts/Forest/PlaceStreetlights.gd" id="place_streetlights"]
 [ext_resource type="Script" uid="uid://ctcxnxiag3uc0" path="res://Scripts/Forest/PlaceThinOnes.gd" id="place_thin_ones"]
 [ext_resource type="PackedScene" uid="uid://cepsfo8qo438x" path="res://Scenes/Player/Player.tscn" id="player"]
 [ext_resource type="Script" uid="uid://cq346ofjhwsqj" path="res://Scripts/Multiplayer/Players.gd" id="players"]
+[ext_resource type="Script" uid="uid://ttgeeb0fif7d" path="res://Scripts/Replay/Recorder.gd" id="recorder"]
 [ext_resource type="Script" uid="uid://ckmumr2c6s820" path="res://Scripts/Forest/RoadLines.gd" id="road_lines"]
 [ext_resource type="PackedScene" uid="uid://dxoomws3w1sec" path="res://Models/HighPoly/Foliage/Rock.glb" id="rock"]
 [ext_resource type="PackedScene" uid="uid://veff1u46ehkj" path="res://Models/HighPoly/Foliage/Rock_Mossy.glb" id="rock_mossy"]
@@ -129,7 +130,8 @@ directional_shadow_max_distance = 60.0
 
 [node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage")]
 script = ExtResource("map")
-map_length = 400.0
+map_width = 600.0
+map_length = 600.0
 road_width = 7.0
 road_spacing = 90.0
 road_loops = 0.3
@@ -153,7 +155,7 @@ ground_material = ExtResource("GroundMaterial")
 cast_shadow = 0
 multimesh = SubResource("Stones")
 
-[node name="Key" type="Node3D" parent="."]
+[node name="Key" type="Node3D" parent="." unique_id=771547084]
 script = ExtResource("place_key")
 key = ExtResource("key")
 
@@ -218,7 +220,7 @@ amount_on_mud = 0.8
 
 [node name="Ambience" parent="." unique_id=882441815 instance=ExtResource("ambience")]
 
-[node name="PoliceCars" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+[node name="PoliceCars" type="Node3D" parent="." unique_id=655455578 node_paths=PackedStringArray("map")]
 script = ExtResource("place_police_cars")
 map = NodePath("../Map")
 monster = ExtResource("8_8esar")
@@ -229,7 +231,8 @@ minutes_between = 10.0
 script = ExtResource("place_thin_ones")
 map = NodePath("../Map")
 monster = ExtResource("thin_one")
-most = 6
+start_count = 3
+most = 8
 
 [node name="Dolls" type="Node3D" parent="." unique_id=441500837 node_paths=PackedStringArray("map")]
 script = ExtResource("place_dolls")
@@ -237,6 +240,9 @@ map = NodePath("../Map")
 monster = ExtResource("doll")
 most = 4
 minutes_between = 8.0
+
+[node name="Recorder" type="Node" parent="." unique_id=548786022 groups=["Recorder"]]
+script = ExtResource("recorder")
 
 [node name="Players" type="Node3D" parent="." unique_id=172935637 node_paths=PackedStringArray("map")]
 script = ExtResource("players")

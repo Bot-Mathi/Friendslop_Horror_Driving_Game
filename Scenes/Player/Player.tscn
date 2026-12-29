@@ -12,6 +12,8 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Player/Rope_Belt.glb" id="belt"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/InventoryBar.tscn" id="inventory_bar"]
 [ext_resource type="Script" path="res://Scripts/Player/PlayerModel.gd" id="player_model"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Rollerblade.tscn" id="rollerblade"]
+[ext_resource type="Script" path="res://Scripts/Player/Skating.gd" id="skating"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_kp4af"]
 resource_local_to_scene = true
@@ -165,8 +167,11 @@ properties/12/replication_mode = 1
 properties/13/path = NodePath(".:is_reading")
 properties/13/spawn = false
 properties/13/replication_mode = 1
+properties/14/path = NodePath("Skating:is_pushing")
+properties/14/spawn = false
+properties/14/replication_mode = 1
 
-[node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081]
+[node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081 groups=["Player"]]
 collision_layer = 4
 script = ExtResource("1_xhfnw")
 
@@ -198,6 +203,22 @@ bone_idx = 27
 
 [node name="Fist" type="Marker3D" parent="Body/Skeleton/Skeleton3D/Hand"]
 transform = Transform3D(0.76107407, -0.5917338, -0.2657382, -0.062938035, 0.3403732, -0.9381818, 0.64560395, 0.7307513, 0.22180662, 0.0051651597, 0.087525874, -0.018953204)
+
+[node name="Foot_L" type="BoneAttachment3D" parent="Body/Skeleton/Skeleton3D"]
+visible = false
+bone_name = "Foot_L"
+bone_idx = 45
+
+[node name="Rollerblade" parent="Body/Skeleton/Skeleton3D/Foot_L" instance=ExtResource("rollerblade")]
+transform = Transform3D(0.999555, -0.00689109, -0.029003, -0.029003, -0.449703, -0.892707, -0.00689109, 0.893151, -0.449703, 0.0104504, 0.0293904, -0.0590169)
+
+[node name="Foot_R" type="BoneAttachment3D" parent="Body/Skeleton/Skeleton3D"]
+visible = false
+bone_name = "Foot_R"
+bone_idx = 48
+
+[node name="Rollerblade" parent="Body/Skeleton/Skeleton3D/Foot_R" instance=ExtResource("rollerblade")]
+transform = Transform3D(0.999555, 0.00689109, 0.029003, 0.029003, -0.449703, -0.892707, 0.00689109, 0.893151, -0.449703, -0.0104504, 0.0293904, -0.0590169)
 
 [node name="Neck" type="Node3D" parent="." unique_id=1849926439]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
@@ -232,6 +253,11 @@ transform = Transform3D(1, 0, 0, 0, 0.83867, 0.54464, 0, -0.54464, 0.83867, 0, 1
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=858258908]
 libraries/ = SubResource("AnimationLibrary_e80uo")
+
+[node name="Skating" type="RayCast3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+enabled = false
+script = ExtResource("skating")
 
 [node name="PlayerAnimation" type="Node" parent="."]
 script = ExtResource("player_animation")

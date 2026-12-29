@@ -4,6 +4,8 @@ extends Node3D
 # so the whole map is done when _ready runs.
 # Each player node is named after the id of the person who controls it
 
+const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
+
 @export var map : Node3D
 @export var player : PackedScene
 
@@ -32,7 +34,19 @@ func add_players():
 		new_player.set_multiplayer_authority(ids[i]) # This person controls it, and sends its position to the others
 		new_player.position = map.get_player_start(i)
 		add_child(new_player)
+		var choice = Network.get_choice(ids[i])
+		if VehicleChoices.VEHICLES[choice[0]] == VehicleChoices.ROLLERBLADES:
+			give_rollerblades(new_player, VehicleChoices.COLORS[choice[1]])
 	WAITING_SCREEN.hide()
+
+# If you chose them in the lobby, you wear them from the start
+func give_rollerblades(new_player : CharacterBody3D, color : Color):
+	var rollerblades = VehicleChoices.ROLLERBLADES.instantiate()
+	rollerblades.name = "Rollerblades" + new_player.name # The same name for everyone, so they can share it
+	rollerblades.get_node("Rollerblades_Model").color = color
+	map.add_child(rollerblades)
+	new_player.take_part(rollerblades.get_path())
+	new_player.SKATING.put_on()
 
 func remove_player(id : int):
 	if has_node(str(id)):

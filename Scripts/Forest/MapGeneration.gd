@@ -38,6 +38,7 @@ const YARD_ROOM = 23.0 # From the edge of the road to the middle of the yard
 @export var parked_vehicles : Array[PackedScene] # They take turns, so there is always a mix of them
 @export_range(0, 20) var parked_car_count : int = 8 # Empty cars and Vespas anywhere on the map, also in the middle of the forest
 @export var missing_parts : Array[float] = [0.0, 0.2, 0.5, 0.8] # Each car gets a random one of these. 0 is not missing anything, and 1 is missing everything
+@export_range(0, 1) var dead_battery_chance : float = 0.3 # How many of them need a jump start. 0.3 is 3 out of 10
 
 @export_group("Forest")
 @export var trees : Array[PackedScene]
@@ -529,6 +530,7 @@ func draw_ground_square(start_x : int, start_z : int, vertices, normals, uvs, tr
 	square.mesh = ArrayMesh.new()
 	square.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	square.material_override = ground_material
+	square.set_layer_mask_value(3, true) # The camera for the minimap only sees layer 3
 	add_child(square)
 
 func get_normal(x : int, z : int) -> Vector3:
@@ -635,6 +637,8 @@ func park(vehicle : Node3D, point : int, side : int, distance : float = 2.0):
 func place_player_vehicles():
 	for i in Network.choices.size():
 		var choice = Network.choices.values()[i]
+		if VehicleChoices.VEHICLES[choice[0]] == VehicleChoices.ROLLERBLADES:
+			continue # They already have them on their feet (Players.gd)
 		var new_car = add_vehicle(VehicleChoices.VEHICLES[choice[0]], "PlayerVehicle" + str(i), VehicleChoices.COLORS[choice[1]])
 		park(new_car, get_start_spot(i), _start_side)
 
@@ -660,6 +664,8 @@ func place_parked_cars():
 		var new_car = add_vehicle(parked_vehicles[i % parked_vehicles.size()], "ParkedCar" + str(i), get_random_color())
 		new_car.global_transform = get_ground_transform(_parked_cars[i][0], _parked_cars[i][1]).translated(Vector3.UP * 0.5)
 		new_car.PARTS.remove_random_parts(missing_parts.pick_random())
+		if randf() < dead_battery_chance:
+			new_car.PARTS.kill_battery()
 
 # Each part is a copy of a random part from one of the vehicles on the map.
 # They lie on the markers under PartSpots in the gas station scenes, and you can move those around in the editor

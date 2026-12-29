@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/Car/Part.tscn" id="part"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Rollerblade.tscn" id="rollerblade"]
+[ext_resource type="Script" path="res://Scripts/Car/PaintColor.gd" id="paint"]
+
+[sub_resource type="BoxShape3D" id="Box"]
+size = Vector3(0.26, 0.35, 0.36)
+
+[node name="Rollerblades" instance=ExtResource("part")]
+type = "Rollerblades"
+
+[node name="CollisionShape3D" parent="." index="0"]
+shape = SubResource("Box")
+
+[node name="Grip" parent="." index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0)
+
+[node name="Hang" parent="." index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0)
+
+[node name="Rollerblades_Model" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.07, 0.02)
+script = ExtResource("paint")
+color = Color(0.45, 0.06, 0.04, 1)
+
+[node name="Left" parent="Rollerblades_Model" instance=ExtResource("rollerblade")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0, 0)
+
+[node name="Right" parent="Rollerblades_Model" instance=ExtResource("rollerblade")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0, 0)
