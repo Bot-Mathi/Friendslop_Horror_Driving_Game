@@ -170,6 +170,9 @@ properties/13/replication_mode = 1
 properties/14/path = NodePath("Skating:is_pushing")
 properties/14/spawn = false
 properties/14/replication_mode = 1
+properties/15/path = NodePath("Skating:spot")
+properties/15/spawn = false
+properties/15/replication_mode = 1
 
 [node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081 groups=["Player"]]
 collision_layer = 4

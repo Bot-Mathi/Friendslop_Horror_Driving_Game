@@ -165,8 +165,11 @@ func follow_network(delta : float):
 	elif caught_by != null:
 		hang(delta)
 	else:
-		network_position += velocity * delta
-		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
+		if SKATING.vehicle != null:
+			SKATING.follow_vehicle(delta)
+		else:
+			network_position += velocity * delta
+			global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
 		lean_body() # Also when they stand, so they never get stuck lying down after they respawn
 		CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0) # The doll on their face follows it
 
@@ -201,6 +204,9 @@ func _input(event: InputEvent) -> void:
 			
 	if event.is_action_pressed("drop") and carried != null:
 		drop_part.rpc()
+
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and SKATING.can_hold_on():
+		SKATING.grab_vehicle()
 
 	if event.is_action_pressed("interact") and _place == null: # Otherwise you are putting a part on
 		if get_battery_car() != null:
@@ -759,6 +765,8 @@ func hit_by_car(new_car : RigidBody3D):
 	var hit_velocity = new_car.linear_velocity
 	if not is_multiplayer_authority() or driving or is_down or caught_by != null or hit_velocity.length() < SAFE_EXIT_SPEED:
 		return
+	if SKATING.rollerblades != null and hit_velocity.distance_to(velocity) < SAFE_EXIT_SPEED: # You roll along with it
+		return
 
 	_hit_by = new_car
 	add_collision_exception_with(_hit_by)
@@ -964,6 +972,7 @@ func _physics_process(delta: float) -> void:
 	put_on_part(delta)
 	pull_off_doll(delta)
 	SKATING.hold_take_off(delta)
+	SKATING.check_grip()
 	update_interact_text()
 	update_handbrake_text()
 	HEALTH_TEXT.text = str(ceili(health)) + " HP"
@@ -1060,7 +1069,7 @@ func get_speed() -> float:
 
 # You can only sprint forwards
 func can_sprint() -> bool:
-	if driving or is_down or is_tazed or caught_by != null or _is_crouching or _is_breathless:
+	if driving or is_down or is_tazed or caught_by != null or _is_crouching or _is_breathless or SKATING.vehicle != null:
 		return false
 	return Input.is_action_pressed("sprint") and Input.get_axis("forward", "back") < 0
 
@@ -1111,6 +1120,15 @@ func move_head(delta : float):
 	CAMERA.fov = lerp(CAMERA.fov, FOV_SPRINT if is_fast else FOV_DEFAULT, 6 * delta)
 
 func update_interact_text():
+	update_use_text()
+	if SKATING.can_hold_on(): # On its own line, because you can often use E on the same place
+		var hold_text = "HOLD (LEFT CLICK) TO HOLD ON"
+		if INTERACT_TEXT.visible and INTERACT_TEXT.text != "":
+			hold_text = INTERACT_TEXT.text + "\n" + hold_text
+		INTERACT_TEXT.text = hold_text
+		INTERACT_TEXT.visible = true
+
+func update_use_text():
 	if is_reading:
 		INTERACT_TEXT.visible = BOOK.help_text != ""
 		INTERACT_TEXT.text = BOOK.help_text

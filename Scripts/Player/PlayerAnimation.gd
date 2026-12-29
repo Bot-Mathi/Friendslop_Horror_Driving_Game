@@ -44,6 +44,8 @@ func _ready():
 	BODY_ANIMATION.mixer_applied.connect(hold_book)
 	BODY_ANIMATION.mixer_applied.connect(carry_part.bind(SKELETON))
 	HANDS_ANIMATION.mixer_applied.connect(carry_part.bind($"../Neck/Camera3D/Hands/Skeleton/Skeleton3D"))
+	BODY_ANIMATION.mixer_applied.connect(reach_for_vehicle.bind(SKELETON))
+	HANDS_ANIMATION.mixer_applied.connect(reach_for_vehicle.bind($"../Neck/Camera3D/Hands/Skeleton/Skeleton3D"))
 	if not is_multiplayer_authority():
 		BODY_ANIMATION.mixer_applied.connect(turn_head) # You can't see your own head, so only your friends need this
 
@@ -58,7 +60,10 @@ func _process(delta: float) -> void:
 	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only_hands else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	BODY.position.y = PLAYER.SKATING.HEIGHT if on_foot and PLAYER.SKATING.rollerblades != null else 0.0
 	if on_foot:
-		var yaw = lerp_angle(BODY.global_rotation.y, PLAYER._relative_yaw, PLAYER.NETWORK_SMOOTHING * delta)
+		var body_yaw = PLAYER._relative_yaw
+		if PLAYER.SKATING.vehicle != null: # The body turns to your hand, and you can look around
+			body_yaw = PLAYER.SKATING.get_hand_yaw()
+		var yaw = lerp_angle(BODY.global_rotation.y, body_yaw, PLAYER.NETWORK_SMOOTHING * delta)
 		BODY.global_rotation = Vector3(0, yaw, 0)
 		if PLAYER.SKATING.rollerblades != null and PLAYER._held_door == null:
 			skate()
@@ -224,13 +229,25 @@ func carry_part(skeleton : Skeleton3D):
 			var turn = pose.rotation_track_interpolate(track, 1.0)
 			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(turn, raised))
 
+# Points the left arm at the place on the vehicle where you hold on. The bones point along their own y
+func reach_for_vehicle(skeleton : Skeleton3D):
+	if PLAYER.SKATING.vehicle == null:
+		return
+	var hand = skeleton.to_local(PLAYER.SKATING.vehicle.to_global(PLAYER.SKATING.hand_place))
+	for bone_name in ["UpperArm_L", "Forearm_L"]:
+		var bone = skeleton.find_bone(bone_name)
+		var pose = skeleton.get_bone_global_pose(bone)
+		var turn = Quaternion(pose.basis.y.normalized(), pose.origin.direction_to(hand))
+		var parent = skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone))
+		skeleton.set_bone_pose_rotation(bone, (parent.basis.inverse() * Basis(turn) * pose.basis).get_rotation_quaternion())
+
 # The way the player is looking, compared to the body
 func get_head_turn() -> Vector3:
 	if PLAYER.is_down:
 		return Vector3.ZERO
 	var pitch = clamp(PLAYER._relative_pitch, deg_to_rad(-MAX_HEAD_PITCH), deg_to_rad(MAX_HEAD_PITCH))
 	var yaw = 0.0 # On foot the whole body turns, so the head only has to look up and down
-	if PLAYER.is_tazed:
+	if PLAYER.is_tazed or PLAYER.SKATING.vehicle != null:
 		yaw = clamp(wrapf(PLAYER._relative_yaw - BODY.global_rotation.y, -PI, PI), deg_to_rad(-MAX_HEAD_YAW), deg_to_rad(MAX_HEAD_YAW))
 	elif PLAYER.driving:
 		yaw = clamp(PLAYER._relative_yaw, deg_to_rad(-MAX_HEAD_YAW), deg_to_rad(MAX_HEAD_YAW))

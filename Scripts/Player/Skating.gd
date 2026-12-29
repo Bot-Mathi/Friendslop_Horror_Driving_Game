@@ -3,12 +3,13 @@ extends RayCast3D
 # Moves the player when they have rollerblades on their feet. The raycast sees which ground they are on, and how steep it is.
 # You push with W, and keep rolling when you let go. Shift pushes harder, but costs stamina. S brakes, and you turn towards where you look.
 # Hills give you speed for free on the way down, and cost stamina on the way up.
+# Click on a vehicle and keep holding the button, and it pulls you along. You let go with the same speed as the vehicle.
 # The rollerblades are a thing like the flashlight (Part.gd), so you can also hang them on your belt or drop them
 
-const PUSH_SPEED = 9.0 # The fastest you can get on a flat road. You sprint 6.5
-const UPHILL_SPEED = 5.0
+const PUSH_SPEED = 10.5 # The fastest you can get on a flat road. You sprint 6.5
+const UPHILL_SPEED = 6.0
 const ROUGH_SPEED = 2.0 # On the forest floor and the dirt
-const PUSH = 3.0 # How fast you get up to speed
+const PUSH = 3.5 # How fast you get up to speed
 const SPRINT = 1.4 # All the speeds above get this much higher when you sprint
 const TURN = 8.0 # How hard you can turn. The faster you go, the wider you turn
 
@@ -19,6 +20,11 @@ const ROUGH_BRAKE = 6.0
 
 const UPHILL = 0.3 # Hills that are less steep than this don't cost any stamina. 1 is 1 meter up for each 10 meters
 const CLIMB_STAMINA = 0.3 # Stamina each second on a hill of 1. A hill of 2 costs double
+
+const ARM_LENGTH = 0.8 # How far you are from the place you hold on to
+const REACH = 1.2 # How much further away than that you can grab it from
+const PULL = 20.0 # How hard your arm can pull you. Higher means you can grab faster vehicles
+const MAX_GAP = 1.5 # When the vehicle is this many meters ahead of your arm, you lose your grip
 
 const HEIGHT = 0.1 # How much taller they make you
 const LOOK_DOWN = -55.0 # How many degrees you have to look down to take them off
@@ -37,6 +43,10 @@ var rollerblades : RigidBody3D: # The ones on your feet. It is null if you don't
 var is_pushing : bool = false # The Synchronizer node sends it to your friends, so they see the right animation
 var stamina_use : float = 0.0 # How much stamina the hill costs each second. Sprinting costs extra (PlayerMovement.gd)
 var _take_off_timer : float = 0.0
+
+var vehicle : RigidBody3D # The one you hold on to. It is null if you don't hold on to any
+var hand_place : Vector3 # Where your hand is on the vehicle
+var spot : Vector3 # Where you roll, seen from the vehicle. The Synchronizer node sends it to your friends
 
 @onready var PLAYER = get_parent()
 
@@ -102,15 +112,34 @@ func skate(delta : float):
 	PLAYER.fall(delta)
 	PLAYER.jump(delta)
 	is_pushing = false
-	if PLAYER.is_on_floor():
+	if vehicle != null:
+		get_pulled(delta)
+	elif PLAYER.is_on_floor():
 		roll(delta)
 
 	var old_velocity = Vector3(PLAYER.velocity.x, 0, PLAYER.velocity.z)
 	PLAYER.move_and_slide()
 	if PLAYER.is_on_wall():
-		var lost_speed = (old_velocity - PLAYER.velocity.slide(Vector3.UP)).length()
-		if lost_speed > PLAYER.SAFE_EXIT_SPEED:
-			PLAYER.get_knocked_over(old_velocity, lost_speed)
+		hit_wall(old_velocity)
+
+# A vehicle is also a wall, but if you both go the same way, it is only a small bump
+func hit_wall(old_velocity : Vector3):
+	var lost_speed = (old_velocity - PLAYER.velocity.slide(Vector3.UP)).length()
+	var hit_vehicle = get_hit_vehicle()
+	if hit_vehicle != null:
+		var wall = PLAYER.get_wall_normal()
+		lost_speed = max((hit_vehicle.linear_velocity - old_velocity).dot(wall), 0.0)
+		PLAYER.velocity.x = old_velocity.x + wall.x * lost_speed
+		PLAYER.velocity.z = old_velocity.z + wall.z * lost_speed
+	if lost_speed > PLAYER.SAFE_EXIT_SPEED:
+		PLAYER.get_knocked_over(old_velocity, lost_speed)
+
+func get_hit_vehicle() -> RigidBody3D:
+	for i in PLAYER.get_slide_collision_count():
+		var body = PLAYER.get_slide_collision(i).get_collider()
+		if body != null and body.is_in_group("Car"):
+			return body
+	return null
 
 func roll(delta : float):
 	force_raycast_update()
@@ -162,3 +191,63 @@ func roll(delta : float):
 func get_direction() -> Vector3:
 	var direction = Vector3(Input.get_axis("left", "right"), 0, -Input.get_action_strength("forward"))
 	return direction.rotated(Vector3.UP, PLAYER._relative_yaw).normalized()
+
+# ---- Holding on to a vehicle ----
+
+# You use your left hand, so you can still have something small in the right one
+func can_hold_on() -> bool:
+	if rollerblades == null or vehicle != null or not has_free_hand() or PLAYER.get_vehicle() == null:
+		return false
+	var distance = PLAYER.RAYCAST_VISION.get_collision_point() - PLAYER.global_position
+	return distance.slide(Vector3.UP).length() < ARM_LENGTH + REACH
+
+func has_free_hand() -> bool:
+	return PLAYER.can_use_hands() and not PLAYER.has_big_part() and PLAYER.cables == null
+
+func grab_vehicle():
+	hold_on.rpc(PLAYER.get_vehicle().get_path(), PLAYER.RAYCAST_VISION.get_collision_point())
+
+@rpc("call_local")
+func hold_on(vehicle_path : NodePath, hand : Vector3):
+	vehicle = get_node(vehicle_path)
+	hand_place = vehicle.to_local(hand)
+	var away = (PLAYER.global_position - hand).slide(Vector3.UP).normalized()
+	spot = vehicle.to_local(hand + away * ARM_LENGTH)
+
+@rpc("call_local")
+func let_go():
+	vehicle = null
+
+# You let go when you release the button, fall over, get in a car or take the rollerblades off
+func check_grip():
+	if vehicle == null:
+		return
+	if rollerblades == null or not has_free_hand() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		let_go.rpc()
+
+# Your arm pulls you towards the spot. If it can't keep up with the vehicle, you lose your grip
+func get_pulled(delta : float):
+	var gap = (vehicle.to_global(spot) - PLAYER.global_position).slide(Vector3.UP)
+	if gap.length() > MAX_GAP:
+		let_go.rpc()
+		return
+	var velocity = Vector3(PLAYER.velocity.x, 0, PLAYER.velocity.z)
+	velocity = velocity.move_toward(get_spot_velocity() + gap * 5, PULL * delta)
+	PLAYER.velocity.x = velocity.x
+	PLAYER.velocity.z = velocity.z
+	spot.y = vehicle.to_local(PLAYER.global_position).y # The ground decides the height
+
+# When the vehicle turns, the spot swings around it
+func get_spot_velocity() -> Vector3:
+	var arm = vehicle.global_basis * spot
+	return (vehicle.linear_velocity + vehicle.angular_velocity.cross(arm)).slide(Vector3.UP)
+
+# Your friends place you next to the vehicle they see. Otherwise you would be a bit behind it, because of the internet
+func follow_vehicle(delta : float):
+	PLAYER.global_position += get_spot_velocity() * delta
+	PLAYER.global_position = PLAYER.global_position.lerp(vehicle.to_global(spot), PLAYER.NETWORK_SMOOTHING * delta)
+
+# The way from you to your hand
+func get_hand_yaw() -> float:
+	var direction = vehicle.to_global(hand_place) - PLAYER.global_position
+	return atan2(-direction.x, -direction.z)
