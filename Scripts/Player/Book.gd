@@ -41,6 +41,7 @@ var _is_honking : bool = false
 @onready var PICTURE = $Picture
 @onready var PAPER = $Pages/Paper
 @onready var TITLE = $Pages/Paper/Title
+@onready var CAR_PICTURE = $Pages/Paper/Picture
 @onready var PARTS_LEFT = $Pages/Paper/PartsLeft
 @onready var FULL_PRICE = $Pages/Paper/FullPrice
 @onready var PRICE = $Pages/Paper/Price
@@ -57,7 +58,7 @@ func _ready():
 	paper.albedo_color = Color(0.7, 0.7, 0.7) # Otherwise it is too bright in daylight
 	paper.roughness = 1.0
 	$Model/Pages.material_override = paper
-	$Pages/Paper/Picture.texture = PICTURE.get_texture()
+	CAR_PICTURE.texture = PICTURE.get_texture()
 	for model in $Model.get_children():
 		model.layers = 2 # The lights on the police car don't shine on layer 2 (PoliceLights.gd)
 
@@ -95,6 +96,9 @@ func make_pages():
 			box.get_node("Off").hide()
 			box.get_node("Circle").hide()
 			box.get_node("Honk").show()
+
+	# The police car has one more row of switches, so there is less room for the picture
+	CAR_PICTURE.offset_top = 618 if SWITCHES.get_child_count() > 8 else 484
 
 	for box_name in PART_BOXES:
 		var parts = _car.PARTS.parts.filter(func(part): return part.name in PART_BOXES[box_name])

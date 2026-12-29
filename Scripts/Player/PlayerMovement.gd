@@ -29,7 +29,7 @@ const LONG_FALL = 30.0 # When you are this many meters away from where you fell 
 const LIE_TIME = 1.5 # Seconds you lie still before you start to stand up
 const STAND_UP_TIME = 2.0
 
-const MAX_LOOK_BACK = 110.0 # How many degrees you can look to each side in a vehicle
+const MAX_LOOK_BACK = 130.0 # How many degrees you can look to each side in a vehicle
 
 const DOOR_TIME = 1.0 # Seconds you hold E to get in or out of the car
 const DOOR_OPENS = 0.3 # How much of that time goes by before the door opens
@@ -492,14 +492,14 @@ func use_storage():
 	var storage = get_storage()
 	var body = STORAGE_RAY.get_collider()
 	if not storage.is_open:
-		storage.turn_lid.rpc(true)
+		storage.CAR.turn_switch.rpc("Open trunk", true)
 	elif body.is_in_group("Part") and not has_big_part():
 		ask_to_take_part.rpc_id(1, body.get_path())
 	elif carried != null and not body.is_in_group("Lid"):
 		var point = storage.get_floor_point(storage.to_local(STORAGE_RAY.get_collision_point()))
 		ask_to_store.rpc_id(1, storage.get_path(), storage.get_place(carried, point))
 	elif storage.lid != null:
-		storage.turn_lid.rpc(false)
+		storage.CAR.turn_switch.rpc("Open trunk", false)
 
 # It has the same order as use_storage
 func get_storage_text() -> String:

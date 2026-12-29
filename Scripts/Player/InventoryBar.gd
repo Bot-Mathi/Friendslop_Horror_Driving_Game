@@ -63,7 +63,7 @@ func show_trunk():
 	while TRUNK_BOXES.get_child_count() < storage.room:
 		var box = ITEM_BOX.instantiate()
 		box.custom_minimum_size = TRUNK_BOX
-		box.get_node("Name").add_theme_font_size_override("font_size", 13)
+		box.get_node("Name").hide() # There is no room for it. You can see what it is
 		TRUNK_BOXES.add_child(box)
 	for i in TRUNK_BOXES.get_child_count():
 		var box = TRUNK_BOXES.get_child(i)

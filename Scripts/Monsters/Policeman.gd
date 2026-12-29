@@ -11,7 +11,7 @@ extends CharacterBody3D
 # 5b: If he sees nobody, he walks back to the police car
 # 5c: If he sees a player, he runs after them until they are far away, or have been hidden for a while.
 #     When he is close enough, he fires his tazer. Then the player is paralyzed, and he walks calmly over to grab them.
-#     If the player drives, it kills the battery in the car instead, so it stops
+#     If the player drives, it stuns the car instead, so it stops. After 10 seconds the car works again
 # 6: If the police car is stolen, they walk along the road and inspect every car that stands still.
 #    They guard an empty car for a while, and if they find the police car, they take it back
 # When they walk or wait, they turn their heads all the time. In 5 and 6 they also stop sometimes and look behind them.
@@ -79,7 +79,8 @@ const NETWORK_SMOOTHING = 10.0
 @export var tazer_range : float = 4.0 # He stops and aims when you are this close
 @export var tazer_length : float = 7.0 # How far it reaches when he fires. You can sprint away in time, but not walk
 @export var tazer_car_range : float = 10.0 # The same for cars and the Vespa, both when he aims and when he fires
-@export var tazer_wait : float = 8.0 # Seconds between two shots
+@export var tazer_wait : float = 20.0 # Seconds between two shots. The two policemen share it
+@export var tazer_car_time : float = 10.0 # Seconds before a car works again
 @export var reach : float = 1.8 # How close he has to be to grab you
 
 var police_car : RigidBody3D
@@ -339,7 +340,8 @@ func act(delta : float):
 			turn_to(_victim.global_position, delta)
 			if _time > TAZE_TIME:
 				var is_hit = can_taze(_victim, tazer_length)
-				_tazer_timer = tazer_wait
+				for man in police_car._policemen: # Otherwise they could take turns, and stun a car forever
+					man._tazer_timer = tazer_wait
 				if is_hit:
 					taze_player.rpc(_victim.get_path())
 				change_state.rpc(COLLECT if is_hit else RUN)
@@ -526,7 +528,7 @@ func taze_player(player_path : NodePath):
 	var player = get_node(player_path)
 	TAZER.hit(player)
 	if player.driving:
-		player.car.PARTS.kill_battery()
+		player.car.stun_time = tazer_car_time
 		police_car.target = player.car # So it brakes, just like after the EMP
 	else:
 		player.get_tazed()

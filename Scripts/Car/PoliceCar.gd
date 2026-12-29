@@ -96,7 +96,7 @@ func set_police_inside(inside : bool):
 	switches["Engine"] = inside
 	if inside:
 		target = null
-		PARTS.battery_is_dead = false # They may have stopped a thief with the tazer
+		PARTS.battery_is_dead = false # Another police car may have killed it
 		switches["Lights"] = true
 		switches["Siren light"] = true
 		switches["Open hood"] = false

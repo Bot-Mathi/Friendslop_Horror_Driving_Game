@@ -36,6 +36,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/Monsters/Policeman.tscn" id="44_policeman"]
 [ext_resource type="AudioStream" path="res://Sounds/PoliceSiren.wav" id="45_siren"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
+[ext_resource type="Material" path="res://Scenes/Car/Glowing_Lamp.tres" id="glowing_lamp"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -123,6 +124,9 @@ properties/21/replication_mode = 1
 properties/22/path = NodePath(".:brake")
 properties/22/spawn = false
 properties/22/replication_mode = 1
+
+[sub_resource type="BoxMesh" id="CabinLamp"]
+size = Vector3(0.14, 0.09, 0.025)
 
 [node name="Police Car" type="RigidBody3D" groups=["Car"]]
 collision_layer = 9
@@ -339,6 +343,21 @@ light_energy = 40.0
 spot_range = 45.0
 spot_angle = 28.0
 spot_angle_attenuation = 0.7
+
+[node name="Cabin_Light" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1.585, 0.2)
+visible = false
+light_color = Color(1, 0.85, 0.6, 1)
+light_energy = 1.5
+light_specular = 0.2
+spot_range = 2.0
+spot_angle = 75.0
+
+[node name="Lamp" type="MeshInstance3D" parent="Cabin_Light"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.02)
+material_override = ExtResource("glowing_lamp")
+cast_shadow = 0
+mesh = SubResource("CabinLamp")
 
 [node name="Lights" type="Node3D" parent="." node_paths=PackedStringArray("vehicle", "headlights", "lamps", "back_lights", "red_light")]
 script = ExtResource("lights")

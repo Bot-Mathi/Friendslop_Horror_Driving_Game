@@ -21,21 +21,19 @@ const LONGEST = 1.0 # Meters. The doors and the hood are longer than this, so th
 @export var tools : Array[PackedScene] # It begins with random tools from this list
 @export var tool_count : int = 3
 
-var is_open : bool = false
+var is_open : bool: # E on the trunk, or the switch in the book
+	get: return lid == null or CAR.switches["Open trunk"]
 
 @onready var CAR = get_parent()
 
 func _ready():
-	is_open = lid == null
+	if lid != null:
+		CAR.switches["Open trunk"] = false # Now the book has a switch for it
 	add_tools()
 
 func _physics_process(delta: float) -> void:
 	if lid != null:
 		lid.rotation_degrees.x = move_toward(lid.rotation_degrees.x, lid_angle if is_open else 0.0, LID_SPEED * delta)
-
-@rpc("any_peer", "call_local")
-func turn_lid(open : bool):
-	is_open = open
 
 # Everyone has the same seed and the same name for the car, so all players get the same tools
 func add_tools():

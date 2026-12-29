@@ -1,13 +1,13 @@
 extends Node3D
 
-# Hides the Thin Ones between the trees. This node has to be below the Map node.
+# Places the Thin Ones between the trees. This node has to be below the Map node.
 # They also ask it where the forest and the roads are
 
 @export var map : Node3D
 @export var thin_one : PackedScene
 @export_range(0, 10) var thin_one_count : int = 3
-@export var garage_distance : float = 80.0 # They are never closer to Don's garage than this
-@export var start_distance : float = 50.0 # The same for where the players start
+@export var garage_distance : float = 80.0 # They never go closer to Don's garage than this, and don't hunt you there
+@export var start_distance : float = 90.0 # The same for where the players start
 @export var tree_room : float = 1.5 # Meters to the nearest tree
 
 func _ready():
@@ -26,9 +26,9 @@ func get_random_place() -> Vector2:
 			return pos
 	return Vector2.ZERO # It never gets here, but Godot wants it
 
-# Is this a place in the forest where he can look like a tree?
+# Is this a place in the forest where he can stand?
 func is_free(pos : Vector2) -> bool:
-	if not map.is_inside(pos) or pos.distance_to(map._building_positions[0]) < garage_distance:
+	if not map.is_inside(pos) or is_near_garage(Vector3(pos.x, 0, pos.y)):
 		return false
 	var i = map.get_index_near(pos)
 	if map._road_distances[i] < map.road_width / 2 + 4 or map._trail_distances[i] < map.trail_width / 2 + 1:
@@ -37,6 +37,9 @@ func is_free(pos : Vector2) -> bool:
 		if pos.distance_to(Vector2(tree.position.x, tree.position.z)) < tree_room:
 			return false
 	return true
+
+func is_near_garage(pos : Vector3) -> bool:
+	return Vector2(pos.x, pos.z).distance_to(map._building_positions[0]) < garage_distance
 
 func is_road(pos : Vector3) -> bool:
 	return map._road_distances[map.get_index_near(Vector2(pos.x, pos.z))] < map.road_width / 2

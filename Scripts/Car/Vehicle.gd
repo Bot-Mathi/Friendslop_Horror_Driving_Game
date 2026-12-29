@@ -18,6 +18,8 @@ const SWITCH_PARTS = {
 	"Horn": ["Horn", "Battery"],
 	"Handbrake": [],
 	"Open hood": ["Hood"], # It also opens without a battery
+	"Open trunk": [],
+	"Cabin light": ["Battery"],
 	"Siren light": ["Lightbar", "Battery"],
 	"Siren sound": ["Lightbar", "Battery"],
 }
@@ -70,7 +72,7 @@ const SWITCH_PARTS = {
 var driver : int = 0
 var passenger : int = 0
 
-# True is on. They are in the same order in the book. The police car adds two more
+# True is on. They are in the same order in the book. The trunk (Storage.gd), the car and the police car add more
 var switches = {"Engine": false, "Lights": false, "Wiper": false, "Horn": false, "Handbrake": true, "Open hood": false}
 
 var handbrake_locked : bool: # E on the lever, or the switch in the book. It stays on or off when you leave the car
@@ -81,6 +83,8 @@ var handbrake_on : bool = true # True when the handbrake is locked or held
 
 var open_doors = [] # The doors someone is climbing through. The players set this
 var cables : Node3D # The cables on the battery (Cables.gd). It is null if there are none
+
+var stun_time : float = 0.0 # Seconds left before it works again after a tazer hit it. The battery is fine
 
 var throttle : float = 0.0
 var brake : float = 0.0
@@ -132,6 +136,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		follow_network(delta)
 
+	stun_time -= delta
 	handbrake_on = handbrake_locked or handbrake_held
 	engine_sound()
 	HORN_SOUND.stream_paused = not is_on("Horn")
@@ -208,7 +213,7 @@ func turn_switch(switch_name : String, on : bool):
 	switches[switch_name] = on
 
 func is_on(switch_name : String) -> bool:
-	return switches[switch_name] and switch_works(switch_name)
+	return switches[switch_name] and switch_works(switch_name) and stun_time <= 0
 
 func switch_works(switch_name : String) -> bool:
 	return SWITCH_PARTS[switch_name].all(PARTS.has_part)
@@ -237,7 +242,7 @@ func remove_cables():
 # ---- Missing parts ----
 
 func engine_works() -> bool:
-	return PARTS.has_part("Engine") and PARTS.has_part("Battery")
+	return PARTS.has_part("Engine") and PARTS.has_part("Battery") and stun_time <= 0
 
 # The car can drive without one wheel, but the Vespa needs both
 func has_enough_wheels() -> bool:

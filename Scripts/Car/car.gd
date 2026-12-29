@@ -12,13 +12,19 @@ extends "res://Scripts/Car/Vehicle.gd"
 
 @onready var HANDBRAKE_LEVER = $Handbrake/Car_Handbrake/Lever
 @onready var STEERING_WHEEL = $Car_Model/Mount_SteeringWheel/SteeringWheel
+@onready var CABIN_LIGHT = $Cabin_Light # In the ceiling. The police and the Thin One don't care about it
 @onready var DOOR_LEFT = $Car_Model/Mount_Door_L/Door_L
 @onready var DOOR_RIGHT = $Car_Model/Mount_Door_R/Door_R
+
+func _ready():
+	super() # Runs the same function in Vehicle.gd first
+	switches["Cabin light"] = false
 
 func _physics_process(delta: float) -> void:
 	super(delta) # Runs the same function in Vehicle.gd first
 	turn_steering_wheel(delta)
 	move_handbrake_lever(delta)
+	CABIN_LIGHT.visible = is_on("Cabin light") and not ELECTRICITY.is_dark
 	move_door(DOOR_LEFT, -door_angle, delta)
 	move_door(DOOR_RIGHT, door_angle, delta)
 
