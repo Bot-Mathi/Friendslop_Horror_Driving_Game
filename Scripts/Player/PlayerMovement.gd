@@ -47,7 +47,8 @@ const KNEEL_DEPTH = 0.4 # How far down your head goes when you fall to your knee
 const CABLES = preload("res://Scenes/Car/Cables.tscn")
 const BATTERY_REACH = 0.3 # How many meters from the battery you can look, and still use the cables
 
-const PULL_TIME = 5.0 # Seconds you hold E to pull the doll off a car or a friend's face
+const PULL_TIME = 5.0 # Seconds you hold E to pull the doll off a car
+const FACE_PULL_TIME = 2.0 # The same for a friend's face
 
 const NETWORK_SMOOTHING = 15.0 # How fast your friends glide to their new position. Lower is smoother, but more behind
 
@@ -559,15 +560,18 @@ func get_doll() -> RigidBody3D:
 
 # It starts over if you let go of E or look away
 func pull_off_doll(delta : float):
-	if get_doll() == null or not Input.is_action_pressed("interact"):
+	var pulled_doll = get_doll()
+	if pulled_doll == null or not Input.is_action_pressed("interact"):
 		if _pull_timer > 0:
 			RETICAL.fill = 0
 		_pull_timer = 0.0
-	elif _pull_timer < PULL_TIME:
-		_pull_timer = min(_pull_timer + delta, PULL_TIME)
-		RETICAL.fill = _pull_timer / PULL_TIME
-		if _pull_timer == PULL_TIME:
-			ask_to_pull_off.rpc_id(1, get_doll().get_path())
+		return
+	var pull_time = FACE_PULL_TIME if pulled_doll.state == pulled_doll.ON_FACE else PULL_TIME
+	if _pull_timer < pull_time:
+		_pull_timer = min(_pull_timer + delta, pull_time)
+		RETICAL.fill = _pull_timer / pull_time
+		if _pull_timer == pull_time:
+			ask_to_pull_off.rpc_id(1, pulled_doll.get_path())
 
 # On foot you have her in your hands. In a car there is no room for her, so you throw her out to your own side
 @rpc("any_peer", "call_local")

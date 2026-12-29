@@ -5,13 +5,14 @@ extends Node3D
 
 @export var map : Node3D
 @export var thin_one : PackedScene
-@export_range(0, 10) var thin_one_count : int = 3
+@export_range(0, 10) var fewest_thin_ones : int = 1 # The seed chooses a random amount between these two
+@export_range(0, 10) var most_thin_ones : int = 5
 @export var garage_distance : float = 80.0 # They never go closer to Don's garage than this, and don't hunt you there
 @export var start_distance : float = 90.0 # The same for where the players start
 @export var tree_room : float = 1.5 # Meters to the nearest tree
 
 func _ready():
-	for i in thin_one_count:
+	for i in randi_range(fewest_thin_ones, most_thin_ones):
 		var new_thin_one = thin_one.instantiate()
 		new_thin_one.name = "ThinOne" + str(i + 1) # It has to have the same name for everyone
 		new_thin_one.position = map.get_ground_point(get_random_place())

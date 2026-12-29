@@ -122,12 +122,9 @@ directional_shadow_mode = 1
 directional_shadow_split_1 = 0.2
 directional_shadow_max_distance = 60.0
 
-[node name="Police Car" parent="." node_paths=PackedStringArray("map") instance=ExtResource("8_8esar")]
-map = NodePath("../Map")
-
 [node name="Garage" parent="." unique_id=534972324 instance=ExtResource("garage")]
 
-[node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage", "police_car")]
+[node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage")]
 script = ExtResource("map")
 map_length = 750.0
 road_width = 7.0
@@ -149,7 +146,7 @@ hill_noise = SubResource("HillNoise")
 mud_noise = SubResource("MudNoise")
 cliff_noise = SubResource("CliffNoise")
 ground_material = ExtResource("GroundMaterial")
-police_car = NodePath("../Police Car")
+police_car = ExtResource("8_8esar")
 
 [node name="Rubble" type="MultiMeshInstance3D" parent="Map" unique_id=2047595838]
 cast_shadow = 0

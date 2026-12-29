@@ -55,8 +55,11 @@ const GARAGE_SPOTS = [Vector3(-2.9, 0, 0), Vector3(0.8, 0, 0), Vector3(4.5, 0, 0
 
 @export_group("Nodes")
 @export var ground_material : Material
-@export var police_car : Node3D
-@export_range(1, 5) var police_cars : int = 1 # How many there are on the map. More makes it harder
+
+@export_group("Police")
+@export var police_car : PackedScene
+@export_range(0, 5) var fewest_police_cars : int = 0 # The seed chooses a random amount between these two
+@export_range(0, 5) var most_police_cars : int = 2
 
 # The ground is a grid of points. These have one number for each point
 var _points_x : int # How many points there are from left to right
@@ -106,6 +109,7 @@ func _ready():
 	plant_trees()
 	plant_bushes()
 	place_player_vehicles()
+	seed(map_seed) # The vehicles use random numbers too, so without this, the monsters depend on how many players there are
 	place_buildings()
 	place_parked_cars()
 	place_police_cars()
@@ -676,13 +680,11 @@ func get_respawn_place(spot : int) -> Transform3D:
 # The police cars begin as far away as possible from the players and from each other
 func place_police_cars():
 	var taken_places = [_road_points[_start_point]]
-	for i in police_cars:
-		var new_car = police_car
-		if i > 0: # The first one is already in the forest
-			new_car = load(police_car.scene_file_path).instantiate()
-			new_car.name = "Police Car " + str(i + 1) # It has to have the same name for everyone
-			new_car.map = self
-			add_child(new_car)
+	for i in randi_range(fewest_police_cars, most_police_cars):
+		var new_car = police_car.instantiate()
+		new_car.name = "Police Car " + str(i + 1) # It has to have the same name for everyone
+		new_car.map = self
+		add_child(new_car)
 		var middle = get_furthest_middle(taken_places)
 		park(new_car, middle, -1, -2.0)
 		taken_places.append(_road_points[middle])

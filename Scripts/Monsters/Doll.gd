@@ -2,12 +2,13 @@ extends "res://Scripts/Car/Part.gd"
 
 # The doll. She is a part, so you can carry her and put her in a trunk (Part.gd). This is what she does:
 # 1: CRAWL. She crawls slowly to the closest car, but not while someone looks at her
-# 2: ON_CAR. She holds on to the car, and moves one pose closer to the driver each time nobody looks at her
+# 2: ON_CAR. She holds on to the car, and moves one pose closer to the driver each time nobody looks at her.
+#    If nobody sits in the car, she stays in the same pose until someone does
 # 3: WAIT. She hangs down from the roof, and waits for someone to sit in the car
 # 4: PEEK. Someone sits there, and now it is too late to pull her off. She giggles, waits, and jumps on their face
 # 5: ON_FACE. She blocks the view and suffocates them. Only a friend or a crash can remove her
 # 6: CARRIED. Someone has her in their hands
-# 7: IN_TRUNK. She crawls out after a while, and then she is almost at the driver already
+# 7: IN_TRUNK. She crawls out after someone has sat in the car for a while, and then she is almost at the driver already
 # 8: FLY. Someone dropped her, or a crash threw her off. When she lies still, it all starts again
 # She can never die. The host decides everything, and the functions with @rpc tell the others.
 # The poses are the markers under DollPoses in Car.tscn, PoliceCar.tscn and Vespa.tscn. Each child of DollPoses is one way
@@ -112,6 +113,11 @@ func _physics_process(delta: float) -> void:
 
 # What she decides to do. Only the host runs this
 func act():
+	if (state == ON_CAR and is_empty(_car)) or (state == IN_TRUNK and is_empty(storage.CAR)):
+		_time = 0.0 # So it starts when someone gets in
+		_was_watched = false
+		return
+
 	match state:
 		CRAWL:
 			var car = get_closest_car()
@@ -266,6 +272,10 @@ func get_closest_car() -> RigidBody3D:
 
 func get_random_way(car : RigidBody3D) -> int:
 	return randi() % car.get_node("DollPoses").get_child_count()
+
+# The police have the number -1
+func is_empty(car : RigidBody3D) -> bool:
+	return car.driver <= 0 and car.passenger <= 0
 
 # Someone who sits in the car. She takes the driver first
 func get_person() -> CharacterBody3D:

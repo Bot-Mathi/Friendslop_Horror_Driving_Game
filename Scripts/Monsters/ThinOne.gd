@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 # The Thin One. He is as tall and thin as the pines, and only light can stop him. This is what he does:
-# 1: WANDER. He walks around between the trees, until he notices a player without light. He does that from far away
+# 1: WANDER. He walks around between the trees, until a player comes inside his radius. He notices them from all sides
 # 2: STALK. He creeps towards the player, as long as they don't look directly at him
 # 3: ATTACK. The player looked directly at him, so he runs straight at them. He is faster than walking, but not than sprinting
 # 4: FLINCH. Light hits him, so he covers his face, and backs away to the side to get out of it. Then he tries again
@@ -9,7 +9,8 @@ extends CharacterBody3D
 # 6: DRAG. He pulls the player away from the road, and they slowly lose health. Light makes him let go
 # 7: FLEE. He runs into the dark for a while, and then he walks around again
 # The roads don't scare him, but near Don's garage you are safe. The headlights only stop him if they hit him,
-# so he takes you from the side. With the cabin light on, he sneaks around the car and waits for it to go out.
+# so he takes you from the side. If you have a flashlight in your hand, stand under a streetlight or have the cabin light on,
+# he sneaks around you and waits for it to go out.
 # Every light he is afraid of is in the group "Light". The host decides everything, and change_state tells the others
 
 enum {WANDER, STALK, ATTACK, FLINCH, GRAB, DRAG, FLEE}
@@ -35,7 +36,7 @@ const FLEE_TIME = 10.0
 const BODY_HEIGHTS = [0.5, 1.7, 3.2] # The legs, the stomach and the head. The light only has to hit one of them
 const LOOK_WIDTH = 1.0 # You look directly at him if the middle of your screen is less than this many meters from him
 const VIEW_DISTANCE = 45.0 # Further away, the fog hides him
-const WAIT_DISTANCE = 8.0 # How far away he sneaks around a car with the cabin light on
+const WAIT_DISTANCE = 8.0 # How far away he sneaks around a player with light
 const LIGHT_DISTANCE = 25.0 # The headlights reach further, but there they are too weak to scare him
 const OWN_LIGHT_DISTANCE = 1.5 # A light this close to a player is one they hold in their hand
 
@@ -147,7 +148,7 @@ func act(delta : float):
 			_victim = find_victim()
 			if _victim == null:
 				change_state.rpc(WANDER)
-			elif has_cabin_light(_victim):
+			elif has_light(_victim):
 				if state == ATTACK:
 					change_state.rpc(STALK)
 				else:
@@ -183,7 +184,7 @@ func act(delta : float):
 				if not _victim.driving and not is_in_reach(_victim, -0.5): # You can't just walk away from his arm
 					move(direction, run_speed, delta)
 				if _time > REACH_TIME:
-					if is_in_reach(_victim, 0.5) and can_take(_victim) and not has_light(_victim) and not has_cabin_light(_victim):
+					if is_in_reach(_victim, 0.5) and can_take(_victim) and not has_light(_victim):
 						if _victim.driving:
 							_victim.car.lock_handbrake.rpc(true) # Otherwise it could roll away down a hill
 						_away = FOREST.get_way_from_road(global_position)
@@ -238,16 +239,19 @@ func is_grabbing() -> bool:
 func get_hand_position() -> Vector3:
 	return SKELETON.to_global(SKELETON.get_bone_global_pose(SKELETON.find_bone("RightHand")).origin)
 
-# The closest player he can hunt
+# The closest player inside his radius. It doesn't matter which way he looks, or if something is between them
 func find_victim() -> CharacterBody3D:
 	var closest = null
-	var distance = hunt_distance
+	var distance = INF
 	for player in get_players():
 		var player_distance = global_position.distance_to(player.global_position)
-		if player_distance < distance and can_take(player) and not has_light(player):
-			if not FOREST.is_near_garage(player.global_position):
-				closest = player
-				distance = player_distance
+		if player_distance > hunt_distance or not can_take(player) or FOREST.is_near_garage(player.global_position):
+			continue
+		if has_light(player): # He would rather hunt someone in the dark
+			player_distance += hunt_distance
+		if player_distance < distance:
+			closest = player
+			distance = player_distance
 	return closest
 
 func get_players() -> Array:
@@ -283,18 +287,16 @@ func step_out_of(light : Light3D):
 	var right = way.cross(Vector3.UP).normalized()
 	_away = (way + right * _side * 1.5).normalized()
 
-# You are safe with a flashlight in your hand, or under a streetlight
+# He can still stalk you then, but not grab you. The Vespa has no cabin light
 func has_light(player : CharacterBody3D) -> bool:
+	if player.driving and player.car.switches.has("Cabin light") and player.car.is_on("Cabin light"):
+		return true
 	var chest = player.global_position + Vector3.UP
 	for light in get_tree().get_nodes_in_group("Light"):
 		var is_headlight = player.driving and player.car.is_ancestor_of(light)
 		if light.is_visible_in_tree() and not is_headlight and light.global_position.distance_to(chest) < OWN_LIGHT_DISTANCE:
 			return true
 	return get_light_on(chest) != null
-
-# He can still hunt you, but not grab you. The Vespa has no cabin light
-func has_cabin_light(player : CharacterBody3D) -> bool:
-	return player.driving and player.car.switches.has("Cabin light") and player.car.is_on("Cabin light")
 
 # A light that shines on the point. It is null if the point is in the dark
 func get_light_on(point : Vector3) -> Light3D:
@@ -347,7 +349,7 @@ func walk_around(delta : float):
 	turn_to(direction, delta)
 	move(direction, creep_speed, delta)
 
-# Walks in a circle around the player in the car. When the headlights hit him, he turns around (_side)
+# Walks in a circle around the player who has light. When it hits him, he turns around (_side)
 func sneak_around(delta : float):
 	var way = global_position.direction_to(_victim.global_position)
 	var too_far = global_position.distance_to(_victim.global_position) - WAIT_DISTANCE # Below 0 if he is too close

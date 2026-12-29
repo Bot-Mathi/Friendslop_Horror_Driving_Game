@@ -4,7 +4,8 @@ extends "res://Scripts/Car/car.gd"
 # When it gets close to a car that is turned on, it charges an EMP for 2 seconds. Then a ring of light kills the battery in the car.
 # If you turn off the engine and all the lights in the book before the ring reaches you, they drive past you.
 # Then they drive to it, and walk over to look inside. Policeman.gd is what they do on foot.
-# If the ring hits nobody, they chase the car they tried to hit. They stop after 30 seconds, or when they crash.
+# If the ring hits nobody, they chase the car they tried to hit. When they are close, they use the EMP again.
+# They give up after 30 seconds, when they crash, or if you turn everything off.
 # While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
 # When no player is close enough to see them, they are put back in the car, so they never get stuck somewhere.
 # If it is stolen, they are put next to each other on the road instead.
@@ -31,7 +32,8 @@ const POLICE = -1 # The driver and passenger when the policemen sit there. Playe
 @export var chase_time : float = 30.0
 @export var chase_speed : float = 20.0 # The highest speed. 20 is 72 km/h
 @export var chase_distance : float = 7.0 # They try to stay this many meters behind the car
-@export var rest_time : float = 10.0 # Seconds after a chase before they can use the EMP again
+@export var chase_emp_range : float = 12.0 # How close they have to be before they use the EMP again
+@export var rest_time : float = 10.0 # Seconds after they give up before they can use the EMP again
 
 var _policemen = [] # Empty when there is no map
 var _road : PackedVector2Array # The points along the road it is driving on
@@ -131,15 +133,13 @@ func _physics_process(delta: float) -> void:
 
 	if driver == POLICE:
 		_chase_timer -= delta
+		if chased != null:
+			chase()
 		if EMP.is_spreading():
 			kill_cars()
-		elif chased != null:
-			add_to_trail(chased)
-			if _chase_timer < 0 or not is_turned_on(chased): # They drive past a dark car
-				stop_chase.rpc()
-		elif target == null:
+		elif target == null and chased == null:
 			look_for_cars()
-		elif linear_velocity.length() < 0.5 and handbrake_locked:
+		elif target != null and linear_velocity.length() < 0.5 and handbrake_locked:
 			_wait_timer += delta
 			if _wait_timer > wait_time:
 				let_policemen_out()
@@ -212,6 +212,8 @@ func kill_cars():
 		if distance < EMP.get_radius() and is_turned_on(car) and not has_other_police(car):
 			_wait_timer = 0.0
 			_suspect = null
+			if chased != null:
+				stop_chase.rpc()
 			kill_car.rpc(car.get_path())
 
 # First they follow the road to the car, and from there they drive the same way as it does
@@ -259,6 +261,16 @@ func kill_car(car_path : NodePath):
 	car.PARTS.kill_battery()
 	if target == null:
 		target = car
+	switches["Siren sound"] = true
+
+# If the ring misses, they try again when it is ready. The player can still get away if they drive fast
+func chase():
+	add_to_trail(chased)
+	var distance = global_position.distance_to(chased.global_position)
+	if _chase_timer < 0 or not is_turned_on(chased): # They drive past a dark car
+		stop_chase.rpc()
+	elif distance < chase_emp_range and not EMP.is_charging() and not EMP.is_quiet():
+		start_emp.rpc()
 
 # Runs for everyone
 @rpc("any_peer", "call_local")

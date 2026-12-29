@@ -463,9 +463,9 @@ map={
 [physics]
 
 common/physics_ticks_per_second=120
-common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
 jolt_physics_3d/limits/max_bodies=65536
+common/physics_interpolation=true
 
 [rendering]
 

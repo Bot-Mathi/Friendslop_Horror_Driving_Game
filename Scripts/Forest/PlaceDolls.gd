@@ -4,13 +4,14 @@ extends Node3D
 
 @export var map : Node3D
 @export var doll : PackedScene
-@export_range(0, 10) var doll_count : int = 2
+@export_range(0, 10) var fewest_dolls : int = 1 # The seed chooses a random amount between these two
+@export_range(0, 10) var most_dolls : int = 3
 @export var distance_to_road : float = 0.7 # Meters from the edge of the road
 @export var garage_distance : float = 80.0 # They never start closer to Don's garage than this
 @export var start_distance : float = 90.0 # The same for where the players start
 
 func _ready():
-	for i in doll_count:
+	for i in randi_range(fewest_dolls, most_dolls):
 		var new_doll = doll.instantiate()
 		new_doll.name = "Doll" + str(i + 1) # It has to have the same name for everyone
 		new_doll.map = map
