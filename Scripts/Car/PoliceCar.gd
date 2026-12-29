@@ -2,7 +2,7 @@ extends "res://Scripts/Car/car.gd"
 
 # The police car drives slowly along the roads with two dead policemen inside.
 # When it gets close to a car that is turned on, it charges an EMP for 2 seconds. Then a ring of light kills the battery in the car.
-# If you turn off the engine and the lights in the book before the ring reaches you, they drive past you.
+# If you turn off the engine and all the lights in the book before the ring reaches you, they drive past you.
 # Then they drive to it, and walk over to look inside. Policeman.gd is what they do on foot.
 # While they are out, everyone can take the police car. Then it is just a normal car, and they walk along the road instead.
 # Only the host decides what the police do. Without a map there is no police, so the car is free to drive
@@ -106,6 +106,8 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	siren_sound()
 	MAP_MARKER.visible = driver == POLICE # It is only an enemy when the policemen are in it
+	if driver == POLICE:
+		MAP_MARKER.text = _policemen[0].get_state_text()
 	if target != null and not target.engine_works():
 		brake_target(delta)
 	if not multiplayer.is_server() or map == null:
@@ -161,7 +163,7 @@ func can_hit(car : RigidBody3D) -> bool:
 func is_turned_on(car : RigidBody3D) -> bool:
 	if car.is_in_group("Police") and car.driver <= 0:
 		return false
-	return car.is_on("Engine") or car.is_on("Lights")
+	return car.is_on("Engine") or car.has_light_on()
 
 # Another police car has already stopped it
 func has_other_police(car : RigidBody3D) -> bool:

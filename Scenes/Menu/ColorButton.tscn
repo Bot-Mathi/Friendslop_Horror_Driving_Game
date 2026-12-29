@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://Models/Book/Pen_Circle.png" id="circle"]
+
+[sub_resource type="StyleBoxFlat" id="Paint"]
+bg_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[node name="ColorButton" type="Button"]
+custom_minimum_size = Vector2(28, 28)
+focus_mode = 0
+theme_override_styles/normal = SubResource("Paint")
+theme_override_styles/hover = SubResource("Paint")
+theme_override_styles/pressed = SubResource("Paint")
+theme_override_styles/disabled = SubResource("Paint")
+
+[node name="Circle" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -6.0
+offset_top = -6.0
+offset_right = 34.0
+offset_bottom = 34.0
+mouse_filter = 2
+texture = ExtResource("circle")
+expand_mode = 1

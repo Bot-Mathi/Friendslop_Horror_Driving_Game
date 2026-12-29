@@ -12,7 +12,7 @@ extends "res://Scripts/Car/Vehicle.gd"
 
 @onready var HANDBRAKE_LEVER = $Handbrake/Car_Handbrake/Lever
 @onready var STEERING_WHEEL = $Car_Model/Mount_SteeringWheel/SteeringWheel
-@onready var CABIN_LIGHT = $Cabin_Light # In the ceiling. The police and the Thin One don't care about it
+@onready var CABIN_LIGHT = $Cabin_Light # In the ceiling
 @onready var DOOR_LEFT = $Car_Model/Mount_Door_L/Door_L
 @onready var DOOR_RIGHT = $Car_Model/Mount_Door_R/Door_R
 
@@ -27,6 +27,10 @@ func _physics_process(delta: float) -> void:
 	CABIN_LIGHT.visible = is_on("Cabin light") and not ELECTRICITY.is_dark
 	move_door(DOOR_LEFT, -door_angle, delta)
 	move_door(DOOR_RIGHT, door_angle, delta)
+
+# The light in the cabin counts just as much as the headlights
+func has_light_on() -> bool:
+	return super() or is_on("Cabin light")
 
 # The seat you get when you open a door. It is null if someone already sits there
 func get_free_seat(door : StaticBody3D) -> StaticBody3D:

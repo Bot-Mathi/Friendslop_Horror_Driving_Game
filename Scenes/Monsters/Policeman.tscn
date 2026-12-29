@@ -40,14 +40,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.03, 0.08, 0.03)
 [node name="Police_Opened" parent="." instance=ExtResource("police_opened")]
 visible = false
 
-[node name="StateText" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
-billboard = 1
-no_depth_test = true
-text = "1: Driving around"
-font_size = 40
-outline_size = 12
-
 [node name="MapMarker" parent="." instance=ExtResource("map_marker")]
 is_enemy = true
 

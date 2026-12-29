@@ -2,18 +2,18 @@ extends CharacterBody3D
 
 # The Thin One. He is as tall and thin as the pines, and only light can stop him. This is what he does:
 # 1: WANDER. He walks around between the trees, until he notices a player without light. He does that from far away
-# 2: STALK. He creeps towards the player, as long as they don't look at him
-# 3: ATTACK. The player looked at him, so he runs straight at them. He is faster than walking, but not than sprinting
-# 4: FLINCH. Light hits him, so he covers his face and backs away. After a while he tries again from another side
+# 2: STALK. He creeps towards the player, as long as they don't look directly at him
+# 3: ATTACK. The player looked directly at him, so he runs straight at them. He is faster than walking, but not than sprinting
+# 4: FLINCH. Light hits him, so he covers his face, and backs away to the side to get out of it. Then he tries again
 # 5: GRAB. He is close enough, so he stretches out his long arm and takes the player, also out of a dark car
 # 6: DRAG. He pulls the player away from the road, and they slowly lose health. Light makes him let go
-# 7: FLEE. He runs into the dark, and starts to walk around again far away
-# He stays off the road, unless he can take someone in a car without lights. Near Don's garage you are safe.
+# 7: FLEE. He runs into the dark for a while, and then he walks around again
+# The roads don't scare him, but near Don's garage you are safe.
 # Every light he is afraid of is in the group "Light". The host decides everything, and change_state tells the others
 
 enum {WANDER, STALK, ATTACK, FLINCH, GRAB, DRAG, FLEE}
 
-# The text above his head, and next to him on the minimap
+# The text next to him on the minimap
 const TEXTS = {
 	WANDER: "1: Walking around",
 	STALK: "2: Stalking a player",
@@ -29,11 +29,10 @@ const WANDER_TIME = 25.0 # If he hasn't reached the place he walks to after this
 const FLINCH_TIME = 5.0 # Seconds without light before he tries again
 const REACH_TIME = 1.0 # Seconds from he stretches out his arm until he has you
 const GRAB_TIME = 1.2 # How long the "Grab" animation is
-const FLEE_TIME = 4.0
+const FLEE_TIME = 10.0
 
 const BODY_HEIGHTS = [0.5, 1.7, 3.2] # The legs, the stomach and the head. The light only has to hit one of them
-const VIEW_ANGLE = 55.0 # How many degrees from the middle of the screen a player can see him
-const LOOK_ANGLE = 25.0 # The same, but closer to the middle, so they really look at him
+const LOOK_WIDTH = 1.0 # You look directly at him if the middle of your screen is less than this many meters from him
 const VIEW_DISTANCE = 45.0 # Further away, the fog hides him
 const LIGHT_DISTANCE = 25.0 # The headlights reach further, but there they are too weak to scare him
 const OWN_LIGHT_DISTANCE = 1.5 # A light this close to a player is one they hold in their hand
@@ -43,11 +42,10 @@ const DRAG_ANIMATION_SPEED = 1.4
 const TURN_SPEED = 4.0
 const NETWORK_SMOOTHING = 10.0
 
-@export var show_state : bool = true # Turn it off to hide the text above his head
 @export var hunt_distance : float = 60.0 # How far away he notices you
 @export var creep_speed : float = 2.0 # When he walks around or stalks you. The player walks 3.5
 @export var run_speed : float = 4.5 # When he attacks or flees. The player sprints 6.5
-@export var back_away_speed : float = 1.0
+@export var back_away_speed : float = 2.0
 @export var drag_speed : float = 1.4
 @export var reach : float = 2.0 # How close he has to be to grab you
 @export var damage : float = 5.0 # HP the player loses each second he drags them
@@ -58,11 +56,11 @@ var _victim : CharacterBody3D # The player he stalks or drags
 var _door : Node3D # The car door he pulls the player out through
 var _check_timer : float = 0.0
 var _is_lit : bool = false
-var _is_seen : bool = false # He is on someone's screen
-var _is_looked_at : bool = false # He is close to the middle of it
+var _is_looked_at : bool = false
 var _goal : Vector3 # The place he walks to when he walks around
 var _goal_timer : float = 0.0 # Seconds until he finds another place
 var _away : Vector3 = Vector3.FORWARD # The way he goes to get away from the light or the road
+var _side : float = 1.0 # Which way he steps out of the light. 1 is right for the one who shines, -1 is left
 var _wall_time : float = 0.0 # Above 0 while he walks around something that is in the way
 var _wall_direction : Vector3
 var _wall_side : float = 1.0 # Which way around it he goes, 1 or -1
@@ -72,7 +70,6 @@ var network_yaw : float
 
 @onready var ANIMATION = $Thin_One/AnimationPlayer
 @onready var SKELETON = $Thin_One/Armature/Skeleton3D
-@onready var STATE_TEXT = $StateText
 @onready var MAP_MARKER = $MapMarker
 @onready var FOREST = get_parent() # PlaceThinOnes.gd
 @onready var PLAYERS = $"../../Players"
@@ -81,7 +78,6 @@ func _ready():
 	network_position = global_position
 	network_yaw = rotation.y
 	MAP_MARKER.view_distance = hunt_distance
-	STATE_TEXT.visible = show_state
 	change_state(WANDER)
 	set_physics_process(false) # He waits until everyone is here
 	Network.everyone_loaded.connect(start)
@@ -96,7 +92,6 @@ func change_state(new_state : int):
 	state = new_state
 	_time = 0.0
 	_goal_timer = 0.0
-	STATE_TEXT.text = TEXTS[state]
 	MAP_MARKER.text = TEXTS[state]
 	if not state in [GRAB, DRAG]:
 		let_go()
@@ -130,8 +125,6 @@ func _physics_process(delta: float) -> void:
 		network_yaw = rotation.y
 	else: # The position only comes 20 times a second. In between, he keeps moving with the same speed, and glides towards it
 		network_position += velocity * delta
-		if global_position.distance_to(network_position) > 5.0:
-			global_position = network_position # He hid somewhere else
 		global_position = global_position.lerp(network_position, NETWORK_SMOOTHING * delta)
 		rotation.y = lerp_angle(rotation.y, network_yaw, NETWORK_SMOOTHING * delta)
 
@@ -169,9 +162,6 @@ func act(delta : float):
 			turn_to(-_away, delta)
 			move(_away, back_away_speed, delta)
 			if _time > FLINCH_TIME:
-				var player = find_victim()
-				if player != null and not _is_seen:
-					hide_around(player.global_position, 12, 18)
 				change_state.rpc(WANDER)
 		GRAB:
 			if _victim == null:
@@ -202,8 +192,7 @@ func act(delta : float):
 		FLEE:
 			turn_to(_away, delta)
 			move(_away, run_speed, delta)
-			if _time > FLEE_TIME and not _is_seen:
-				hide_around(global_position, 60, 200)
+			if _time > FLEE_TIME:
 				change_state.rpc(WANDER)
 
 # ---- The player ----
@@ -249,10 +238,7 @@ func find_victim() -> CharacterBody3D:
 	for player in get_players():
 		var player_distance = global_position.distance_to(player.global_position)
 		if player_distance < distance and can_take(player) and not has_light(player):
-			if FOREST.is_near_garage(player.global_position):
-				continue
-			# He only walks out on the road to get to someone in a car
-			if player.driving or not FOREST.is_road_between(global_position, player.global_position):
+			if not FOREST.is_near_garage(player.global_position):
 				closest = player
 				distance = player_distance
 	return closest
@@ -274,18 +260,25 @@ func check_surroundings(delta : float):
 	if _check_timer > 0:
 		return
 	_check_timer = CHECK_TIME
-	_is_seen = is_seen(global_position, VIEW_ANGLE)
-	_is_looked_at = is_seen(global_position, LOOK_ANGLE)
+	_is_looked_at = is_looked_at()
 	_is_lit = false
 	for height in BODY_HEIGHTS:
 		var light = get_light_on(global_position + Vector3.UP * height)
 		if light != null:
 			_is_lit = true
-			_away = light.global_position.direction_to(global_position)
+			step_out_of(light)
 
-# You are safe in a car with its lights on, with a flashlight in your hand, or under a streetlight
+# Backwards, but mostly to the side, so he gets out of the light faster. He takes the side he is closest to
+func step_out_of(light : Light3D):
+	var way = light.global_position.direction_to(global_position)
+	if state != FLINCH: # He keeps the same side, also if the light follows him
+		_side = 1.0 if way.dot(light.global_basis.x) > 0 else -1.0
+	var right = way.cross(Vector3.UP).normalized()
+	_away = (way + right * _side * 1.5).normalized()
+
+# You are safe in a car with its headlights or cabin light on, with a flashlight in your hand, or under a streetlight
 func has_light(player : CharacterBody3D) -> bool:
-	if player.driving and player.car.is_on("Lights"):
+	if player.driving and player.car.has_light_on():
 		return true
 	var chest = player.global_position + Vector3.UP
 	for light in get_tree().get_nodes_in_group("Light"):
@@ -306,17 +299,21 @@ func get_light_on(point : Vector3) -> Light3D:
 			return light
 	return null
 
-# If any player would see him there, this many degrees from the middle of their screen
-func is_seen(pos : Vector3, angle : float) -> bool:
-	var head = pos + Vector3.UP * BODY_HEIGHTS[-1]
+# If he is right in the middle of a player's screen
+func is_looked_at() -> bool:
+	var feet = global_position + Vector3.UP * BODY_HEIGHTS[0]
+	var head = global_position + Vector3.UP * BODY_HEIGHTS[-1]
 	for player in get_players():
+		if player.is_dead:
+			continue
 		var eyes = player.CAMERA.global_position
 		var looking = Basis.from_euler(Vector3(player._relative_pitch, player._relative_yaw, 0))
 		if player.driving: # In a car they look compared to the seat
 			looking = player.CAMERA.global_basis
-		if player.is_dead or eyes.distance_to(head) > VIEW_DISTANCE:
-			continue
-		if (head - eyes).angle_to(-looking.z) < deg_to_rad(angle) and not is_blocked(eyes, head, player.car):
+
+		# The point on his body that is closest to what they look at
+		var points = Geometry3D.get_closest_points_between_segments(eyes, eyes - looking.z * VIEW_DISTANCE, feet, head)
+		if points[0].distance_to(points[1]) < LOOK_WIDTH and not is_blocked(eyes, points[1], player.car):
 			return true
 	return false
 
@@ -341,27 +338,12 @@ func walk_around(delta : float):
 	move(direction, creep_speed, delta)
 
 func get_random_goal() -> Vector3:
-	for i in 30: # He doesn't cross the road, unless he already stands on it
+	for i in 30: # Many of the random places don't fit
 		var offset = Vector2.from_angle(randf_range(0, TAU)) * randf_range(15, 40)
 		var pos = Vector2(global_position.x, global_position.z) + offset
 		if FOREST.is_free(pos):
-			var place = FOREST.map.get_ground_point(pos)
-			if FOREST.is_road(global_position) or not FOREST.is_road_between(global_position, place):
-				return place
+			return FOREST.map.get_ground_point(pos)
 	return global_position + FOREST.get_way_from_road(global_position) * 10
-
-# Moves him to a dark place in the forest, where nobody sees him. If there is none, he stays where he is
-func hide_around(center : Vector3, min_distance : float, max_distance : float):
-	for i in 100: # Many of the random places don't fit, so try a lot of times
-		var offset = Vector2.from_angle(randf_range(0, TAU)) * randf_range(min_distance, max_distance)
-		var pos = Vector2(center.x, center.z) + offset
-		if not FOREST.is_free(pos):
-			continue
-		var place = FOREST.map.get_ground_point(pos)
-		var is_close = get_players().any(func(player): return player.global_position.distance_to(place) < min_distance - 1)
-		if not is_close and not is_seen(place, VIEW_ANGLE) and get_light_on(place + Vector3.UP) == null:
-			global_position = place
-			return
 
 # If something is in the way, he follows the side of it for a moment
 func move(direction : Vector3, speed : float, delta : float):

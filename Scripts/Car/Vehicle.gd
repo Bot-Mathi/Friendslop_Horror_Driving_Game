@@ -215,6 +215,10 @@ func turn_switch(switch_name : String, on : bool):
 func is_on(switch_name : String) -> bool:
 	return switches[switch_name] and switch_works(switch_name) and stun_time <= 0
 
+# The police come when they see a light, and the Thin One stays away from it
+func has_light_on() -> bool:
+	return is_on("Lights")
+
 func switch_works(switch_name : String) -> bool:
 	return SWITCH_PARTS[switch_name].all(PARTS.has_part)
 

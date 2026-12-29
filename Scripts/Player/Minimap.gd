@@ -6,6 +6,7 @@ extends Control
 
 const CAMERA_HEIGHT = 200.0
 const DOT_RADIUS = 5.0
+const TEXT_SIZE = 12
 const EDGE = Vector2(14, 14) # How far from the edge of the map your friends stay
 const BIG_MAP_SPACE = 20.0 # Pixels above and below the big map
 const OUTSIDE_COLOR = Color(0.1, 0.1, 0.1) # Outside the forest
@@ -135,7 +136,13 @@ func draw_marker(marker : Node3D):
 		draw_colored_polygon(cone, Color(marker.color, 0.3))
 
 	draw_circle(pos, DOT_RADIUS, marker.color)
-	draw_string(get_theme_default_font(), pos + Vector2(8, 5), marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+
+	var font = get_theme_default_font()
+	var text_pos = pos + Vector2(8, marker.text_height)
+	if Rect2(Vector2.ZERO, size).has_point(pos): # Move it to the left if it is too long to fit on the map
+		var text_width = font.get_string_size(marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE).x
+		text_pos.x = min(text_pos.x, size.x - text_width - 5)
+	draw_string(font, text_pos, marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE)
 
 func get_pixels_per_meter() -> float:
 	if _is_big:

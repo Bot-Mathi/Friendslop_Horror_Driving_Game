@@ -28,14 +28,6 @@ shape = SubResource("Shape")
 
 [node name="Thin_One" parent="." instance=ExtResource("thin_one")]
 
-[node name="StateText" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0)
-billboard = 1
-no_depth_test = true
-text = "1: Walking around"
-font_size = 40
-outline_size = 12
-
 [node name="MapMarker" parent="." instance=ExtResource("map_marker")]
 is_enemy = true
 view_angle = 360.0

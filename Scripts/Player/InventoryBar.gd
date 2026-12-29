@@ -6,6 +6,7 @@ extends Control
 const PICTURES = "res://Models/Book/" # The picture has the same name as the thing
 const ITEM_BOX = preload("res://Scenes/Player/ItemBox.tscn")
 const IN_HAND = Color(1, 1, 1, 0.35) # The picture is faded when the thing is not on the belt right now
+const GREEN = Color(0.25, 0.5, 0.2) # The battery in the flashlight. It is red when it is almost empty
 const SHOW_TIME = 2.0 # Seconds before it goes down again
 const SLIDE_TIME = 0.2
 const TRUNK_BOX = Vector2(78, 94) # The boxes for the trunk are smaller, so there is room for all of them
@@ -75,6 +76,12 @@ func show_thing(box : Control, thing : RigidBody3D):
 	box.is_dead = thing == null
 	box.get_node("Picture").texture = null if thing == null else load(PICTURES + thing.type + ".png")
 	box.get_node("Name").text = "" if thing == null else thing.type.capitalize()
+
+	var battery = box.get_node("Battery") # Only the flashlight has one
+	battery.visible = thing != null and thing.type == "Flashlight"
+	if battery.visible:
+		battery.value = thing.battery / thing.BATTERY_TIME * 100
+		battery.self_modulate = box.RED if thing.battery < thing.LOW_BATTERY else GREEN
 
 # The closest trunk or crate. It is null if you are too far away from all of them
 func get_close_storage() -> Node3D:

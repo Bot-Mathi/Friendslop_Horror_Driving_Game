@@ -1,0 +1,21 @@
+extends Object
+
+# The vehicles and the colors you can choose in the lobby.
+# Add a new one to the lists, and then both the lobby and the forest know it
+
+const VEHICLES = [
+	preload("res://Scenes/Car/Car.tscn"),
+	preload("res://Scenes/Car/Vespa.tscn"),
+	preload("res://Scenes/Car/PoliceCar.tscn"), # Only the black part gets the color. The doors are always white
+]
+
+const COLORS = [
+	Color(0.45, 0.06, 0.04), # Red
+	Color(0.08, 0.2, 0.45), # Blue
+	Color(0.62, 0.55, 0.38), # Cream
+	Color(0.7, 0.4, 0.03), # Yellow
+	Color(0.08, 0.2, 0.09), # Green
+	Color(0.62, 0.2, 0.03), # Orange
+	Color(0.3, 0.32, 0.33), # Gray
+	Color(0.03, 0.03, 0.035), # Black
+]

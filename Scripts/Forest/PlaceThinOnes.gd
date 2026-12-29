@@ -1,7 +1,7 @@
 extends Node3D
 
 # Places the Thin Ones between the trees. This node has to be below the Map node.
-# They also ask it where the forest and the roads are
+# They also ask it where the forest, the garage and the closest road are
 
 @export var map : Node3D
 @export var thin_one : PackedScene
@@ -40,15 +40,6 @@ func is_free(pos : Vector2) -> bool:
 
 func is_near_garage(pos : Vector3) -> bool:
 	return Vector2(pos.x, pos.z).distance_to(map._building_positions[0]) < garage_distance
-
-func is_road(pos : Vector3) -> bool:
-	return map._road_distances[map.get_index_near(Vector2(pos.x, pos.z))] < map.road_width / 2
-
-func is_road_between(from : Vector3, to : Vector3) -> bool:
-	for i in 11:
-		if is_road(from.lerp(to, i / 10.0)):
-			return true
-	return false
 
 # The direction from the closest road and into the forest
 func get_way_from_road(pos : Vector3) -> Vector3:

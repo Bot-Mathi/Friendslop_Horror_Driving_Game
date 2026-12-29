@@ -9,6 +9,7 @@ extends Node3D
 @export var view_angle : float = 90.0 # How wide it can see, in degrees. 360 is all the way around
 @export var view_distance : float = 0.0 # How far it can see, in meters. 0 is no cone
 @export var text : String = "" # For example what the monster is doing right now
+@export var text_height : float = 5.0 # How many pixels the text is below the middle of the dot
 
 func _ready():
 	add_to_group("MapMarker")

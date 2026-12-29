@@ -1,21 +1,32 @@
 extends Node
 
-# Connects the players to each other. This is an autoload, so it is still here when the menu changes to the forest.
+# Connects the players to each other. This is an autoload, so it is still here when the menu changes to the lobby and the forest.
 # One player hosts the game, and the others join. Every player has an id number, and the host is always number 1.
 #
 # @rpc above a function means that it can be called on the other computers.
 # load_forest.rpc() runs load_forest for everyone, and rpc_id(1) only runs it for the host
 
 signal everyone_loaded
+signal choices_changed # Someone chose another vehicle or color, or is ready
+
+const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
 
 const PORT = 7777 # The "door" on the host's computer that the others connect through
 const MAX_PLAYERS = 8
 
 var map_seed : int = randi() # The host sends this to everyone, so they all make the same map
+var maps_were_different : bool = false # The lobby tells you why you came back
+
+# What each player chose in the lobby: The number of the vehicle, the number of the color, and if they are ready.
+# The numbers are places in the lists in VehicleChoices.gd
+var choices = {1: [0, 0, false]}
+
 var _map_checks = {} # The map check from each player that is done making the map. Only the host uses this
 
 func _ready():
+	multiplayer.peer_connected.connect(send_choice)
 	multiplayer.peer_disconnected.connect(player_left)
+	multiplayer.connected_to_server.connect(open_lobby)
 	multiplayer.server_disconnected.connect(leave_game) # The host closed the game
 
 # These two return OK (which is 0) if it worked
@@ -24,6 +35,7 @@ func host_game() -> Error:
 	var error = peer.create_server(PORT, MAX_PLAYERS - 1) # The host is a player too
 	if error == OK:
 		multiplayer.multiplayer_peer = peer
+		open_lobby()
 	return error
 
 func join_game(address : String) -> Error:
@@ -33,8 +45,13 @@ func join_game(address : String) -> Error:
 		multiplayer.multiplayer_peer = peer
 	return error
 
+func open_lobby():
+	get_tree().change_scene_to_file("res://Scenes/Menu/Lobby.tscn")
+
 func leave_game():
 	_map_checks.clear()
+	choices.clear()
+	maps_were_different = false
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	get_tree().change_scene_to_file("res://Scenes/Menu/Menu.tscn")
 
@@ -48,16 +65,43 @@ func get_players() -> Array:
 func player_left(_id : int):
 	check_loaded() # Maybe they were the last one we waited for
 
+# ---- The lobby ----
+
+# Before we hear from a player, they have the first vehicle. The color comes from their id, so it is the same for everyone
+func get_choice(id : int) -> Array:
+	return choices.get(id, [0, id % VehicleChoices.COLORS.size(), false])
+
+func choose(vehicle : int, color : int, is_ready : bool):
+	set_choice.rpc(vehicle, color, is_ready)
+
+@rpc("any_peer", "call_local")
+func set_choice(vehicle : int, color : int, is_ready : bool):
+	choices[multiplayer.get_remote_sender_id()] = [vehicle, color, is_ready]
+	choices_changed.emit()
+
+# Someone new has joined, so tell them what you chose
+func send_choice(id : int):
+	var choice = get_choice(multiplayer.get_unique_id())
+	set_choice.rpc_id(id, choice[0], choice[1], choice[2])
+
+# The host doesn't need to be ready, because the host starts the game
+func is_everyone_ready() -> bool:
+	return get_players().all(func(id): return id == 1 or get_choice(id)[2])
+
 # ---- Starting the game ----
 
 # Only the host calls this
 func start_game():
 	multiplayer.multiplayer_peer.refuse_new_connections = true # You can't join in the middle of a game
-	load_forest.rpc(randi())
+	var all_choices = {}
+	for id in get_players():
+		all_choices[id] = get_choice(id)
+	load_forest.rpc(randi(), all_choices)
 
 @rpc("call_local")
-func load_forest(host_seed : int):
+func load_forest(host_seed : int, all_choices : Dictionary):
 	map_seed = host_seed
+	choices = all_choices # So everyone gets the same vehicles, even if someone changed theirs in the last moment
 	get_tree().change_scene_to_file("res://Scenes/Forest/Forest.tscn")
 
 # Everyone tells the host when their map is done.
@@ -79,7 +123,7 @@ func check_loaded():
 	if is_same_map:
 		start_playing.rpc()
 	else:
-		back_to_menu.rpc()
+		back_to_lobby.rpc()
 
 @rpc("call_local")
 func start_playing():
@@ -87,6 +131,9 @@ func start_playing():
 
 # You are still connected, so the host can start again
 @rpc("call_local")
-func back_to_menu():
+func back_to_lobby():
 	multiplayer.multiplayer_peer.refuse_new_connections = false
-	get_tree().change_scene_to_file("res://Scenes/Menu/Menu.tscn")
+	maps_were_different = true
+	for id in choices:
+		choices[id][2] = false # Nobody is ready anymore
+	open_lobby()

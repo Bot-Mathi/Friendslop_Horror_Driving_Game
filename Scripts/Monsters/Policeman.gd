@@ -15,12 +15,12 @@ extends CharacterBody3D
 # 6: If the police car is stolen, they walk along the road and inspect every car that stands still.
 #    They guard an empty car for a while, and if they find the police car, they take it back
 # When they walk or wait, they turn their heads all the time. In 5 and 6 they also stop sometimes and look behind them.
-# A car can knock them over. If he held a player, he lets go of them
+# A car can knock them over. While he grabs or kills a player, even a slow car does it, and then he lets go of them
 # PoliceCar.gd does 1 and 2, and finds the way in 6. The host decides everything, and change_state tells the others
 
 enum {SIT, GET_OUT, WALK, LOOK, GRAB, KILL, CLOSE, LOOK_AROUND, RUN, RETURN, WAIT, GET_IN, ON_FOOT, GUARD, TAZE, COLLECT, KNOCKED_OVER, GET_UP}
 
-# The text above his head. The two texts for SIT and RETURN are in get_state_text
+# The text next to him on the minimap. The two texts for SIT and RETURN are in get_state_text
 const TEXTS = {
 	GET_OUT: "3: Getting out",
 	WALK: "3: Walking to the car",
@@ -56,7 +56,8 @@ const HEAD_SPEED = 1.3 # Higher means he turns it faster
 const LOOK_BACK_TIME = 2.0 # Seconds he stops and looks behind him
 
 const KNOCK_OVER_SPEED = 5.5 # A slower car just pushes him. It is the same for the players
-const HIT_UP_SPEED = 4.0 # How fast he flies up
+const SMALL_KNOCK_SPEED = 0.8 # Enough while he grabs or kills a player, so your friends can save you
+const HIT_UP_SPEED = 4.0 # How fast he flies up. A slow car doesn't throw him that high
 const SLIDE_BRAKE = 12.0 # How fast he stops sliding on the ground
 const LIE_TIME = 2.0 # Seconds he lies still
 const GET_UP_TIME = 1.5
@@ -69,7 +70,6 @@ const RUN_ANIMATION_SPEED = 5.0
 const CATCH_UP_DISTANCE = 1.5 # He runs when he is this many meters behind the other policeman
 const NETWORK_SMOOTHING = 10.0
 
-@export var show_state : bool = true # Turn it off to hide the text above his head
 @export var walk_speed : float = 1.35
 @export var run_speed : float = 4.0 # The player walks 3.5 and sprints 6.5
 @export var view_distance : float = 25.0 # How far away he can spot a player
@@ -117,7 +117,6 @@ var network_yaw : float
 @onready var HAT = $Police/Armature/Skeleton3D/Hat
 @onready var TAZER = $Police/Armature/Skeleton3D/Hand/Tazer
 @onready var COLLISION = $CollisionShape3D
-@onready var STATE_TEXT = $StateText
 @onready var MAP_MARKER = $MapMarker
 @onready var PLAYERS = police_car.map.get_node("../Players")
 
@@ -125,7 +124,8 @@ func _ready():
 	MAP_MARKER.view_distance = view_distance
 	MAP_MARKER.view_angle = view_angle
 	change_state(SIT)
-	STATE_TEXT.visible = show_state
+	if not own_door.is_in_group("Driver"):
+		MAP_MARKER.text_height = 19.0 # Below the text of the other policeman, because they walk close together
 	ANIMATION.mixer_applied.connect(turn_head)
 
 # The host calls this
@@ -148,7 +148,7 @@ func change_state(new_state : int):
 	_is_catching_up = false
 	_look_back_timer = randf_range(4, 8)
 	COLLISION.disabled = state in [SIT, GET_OUT, GET_IN]
-	MAP_MARKER.visible = not state in [SIT, GET_OUT, GET_IN] # The police car has its own marker
+	MAP_MARKER.visible = not state in [SIT, GET_IN] # The police car has its own marker
 
 	# This model can open its ribcage
 	var is_open = state in [KILL, CLOSE]
@@ -207,7 +207,7 @@ func get_state_text() -> String:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	STATE_TEXT.text = get_state_text()
+	MAP_MARKER.text = get_state_text()
 	if not is_instance_valid(_victim): # The player left the game
 		_victim = null
 
@@ -222,7 +222,7 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, network_yaw, NETWORK_SMOOTHING * delta)
 
 	if not state in [SIT, GET_OUT, GET_IN]: # Not exactly 90 degrees, because then Godot can't tell which way he points
-		rotation.x = deg_to_rad(-89) * get_lying()
+		rotation = Vector3(deg_to_rad(-89) * get_lying(), rotation.y, 0) # 0, so he doesn't keep the angle of a police car on a hill
 	if state in [WALK, RETURN, ON_FOOT, COLLECT, GUARD]: # He also stands still sometimes
 		_speed = lerp(_speed, global_position.distance_to(_old_position) / delta, 5 * delta)
 		if _speed > 2.5: # He catches up with the other policeman
@@ -417,7 +417,8 @@ func turn_head():
 # The car calls this when it drives into him, just like it does with the players. Only the host decides if it knocks him over
 func hit_by_car(car : RigidBody3D):
 	var hit_velocity = car.linear_velocity
-	if not multiplayer.is_server() or state in [KNOCKED_OVER, GET_UP] or hit_velocity.length() < KNOCK_OVER_SPEED:
+	var needed_speed = SMALL_KNOCK_SPEED if state in [GRAB, KILL] else KNOCK_OVER_SPEED
+	if not multiplayer.is_server() or state in [KNOCKED_OVER, GET_UP] or hit_velocity.length() < needed_speed:
 		return
 	if car.driver == police_car.POLICE: # Other policemen drive around him
 		return
@@ -425,7 +426,7 @@ func hit_by_car(car : RigidBody3D):
 	_hit_by = car
 	add_collision_exception_with(_hit_by)
 	change_state.rpc(KNOCKED_OVER)
-	velocity = Vector3(hit_velocity.x, HIT_UP_SPEED, hit_velocity.z)
+	velocity = Vector3(hit_velocity.x, HIT_UP_SPEED * min(hit_velocity.length() / KNOCK_OVER_SPEED, 1.0), hit_velocity.z)
 	rotation = Vector3(deg_to_rad(-89), atan2(-velocity.x, -velocity.z), 0)
 	# The position is at the feet, so move it up and back to get the stomach in front of the car
 	global_position += Vector3.UP - hit_velocity.normalized()

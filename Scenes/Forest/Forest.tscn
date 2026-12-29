@@ -120,22 +120,18 @@ directional_shadow_mode = 1
 directional_shadow_split_1 = 0.2
 directional_shadow_max_distance = 60.0
 
-[node name="Car" parent="." unique_id=1345092718 instance=ExtResource("car")]
-
-[node name="Vespa" parent="." unique_id=780137793 instance=ExtResource("vespa")]
-
 [node name="Police Car" parent="." node_paths=PackedStringArray("map") instance=ExtResource("8_8esar")]
 map = NodePath("../Map")
 
 [node name="Garage" parent="." unique_id=534972324 instance=ExtResource("garage")]
 
-[node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage", "car", "vespa", "police_car")]
+[node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage", "police_car")]
 script = ExtResource("map")
 map_length = 750.0
 road_width = 7.0
 road_spacing = 90.0
 road_loops = 0.3
-parking_spots = 4
+parking_spots = 8
 road_noise = SubResource("RoadNoise")
 rubble = NodePath("Rubble")
 trail_count = 40
@@ -151,8 +147,6 @@ hill_noise = SubResource("HillNoise")
 mud_noise = SubResource("MudNoise")
 cliff_noise = SubResource("CliffNoise")
 ground_material = ExtResource("GroundMaterial")
-car = NodePath("../Car")
-vespa = NodePath("../Vespa")
 police_car = NodePath("../Police Car")
 
 [node name="Rubble" type="MultiMeshInstance3D" parent="Map" unique_id=2047595838]

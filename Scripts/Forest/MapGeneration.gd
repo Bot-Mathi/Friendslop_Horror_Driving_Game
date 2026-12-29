@@ -1,5 +1,7 @@
 extends Node3D
 
+const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
+
 const CELL_SIZE = 2.0 # Meters between each point in the ground
 const SQUARE_CELLS = 20 # The ground and the rubble are split into squares this wide, so only the ones the camera sees are drawn
 const PARKING_LENGTH = 7.0 # Meters each parked car has for itself
@@ -53,8 +55,6 @@ const GARAGE_SPOTS = [Vector3(-2.9, 0, 0), Vector3(0.8, 0, 0), Vector3(4.5, 0, 0
 
 @export_group("Nodes")
 @export var ground_material : Material
-@export var car : Node3D
-@export var vespa : Node3D
 @export var police_car : Node3D
 @export_range(1, 5) var police_cars : int = 1 # How many there are on the map. More makes it harder
 
@@ -79,6 +79,7 @@ var _start_side : int
 var _building_points : Array[int] # The first one is Don's garage, and the rest are gas stations
 var _building_positions : Array[Vector2]
 var _parked_cars = [] # The road point and the side of the road for each parked car
+var _player_vehicles = [] # The ones the players chose in the lobby, in the same order as the players
 var _garage_vehicles : int = 0 # How many vehicles there have been in Don's garage
 
 func _ready():
@@ -104,8 +105,7 @@ func _ready():
 	place_rubble()
 	plant_trees()
 	plant_bushes()
-	park(car, get_start_spot(0), _start_side)
-	park(vespa, get_start_spot(1), _start_side)
+	place_player_vehicles()
 	place_buildings()
 	place_parked_cars()
 	place_police_cars()
@@ -602,9 +602,18 @@ func park(vehicle : Node3D, point : int, side : int, distance : float = 2.0):
 	vehicle.global_position = (back + front) / 2 + Vector3.UP * 0.5
 	vehicle.global_basis = Basis.looking_at(front - back)
 
-# The players start in a row on the road. The first one stands next to the driver's door, and the rest are behind
+# Everyone's own vehicle from the lobby. They stand in a row where the players start
+func place_player_vehicles():
+	for id in Network.choices:
+		var choice = Network.choices[id]
+		var number = _player_vehicles.size()
+		var new_car = add_vehicle(VehicleChoices.VEHICLES[choice[0]], "PlayerVehicle" + str(number), VehicleChoices.COLORS[choice[1]])
+		park(new_car, get_start_spot(number), _start_side)
+		_player_vehicles.append(new_car)
+
+# Every player starts on the road, next to the driver's door of their own vehicle
 func get_player_start(number : int) -> Vector3:
-	var pos = car.to_global(Vector3(-3, 0, number * 1.5))
+	var pos = _player_vehicles[number].to_global(Vector3(-3, 0, 0))
 	return get_ground_point(Vector2(pos.x, pos.z)) + Vector3.UP
 
 func place_buildings():
@@ -622,16 +631,18 @@ func place_buildings():
 # Everyone has the same seed, so all players get the same vehicles with the same colors
 func place_parked_cars():
 	for i in _parked_cars.size():
-		var new_car = add_vehicle(i % parked_vehicles.size(), "ParkedCar" + str(i), get_random_color())
+		var new_car = add_vehicle(parked_vehicles[i % parked_vehicles.size()], "ParkedCar" + str(i), get_random_color())
 		park(new_car, _parked_cars[i][0], _parked_cars[i][1])
 
-# An empty car or Vespa. It has to have the same name for all players, so they can share it
-func add_vehicle(type : int, new_name : String, color : Color) -> Node3D:
-	var new_car = parked_vehicles[type].instantiate()
+# An empty vehicle. It has to have the same name for all players, so they can share it
+func add_vehicle(vehicle : PackedScene, new_name : String, color : Color) -> Node3D:
+	var new_car = vehicle.instantiate()
 	new_car.name = new_name
 	add_child(new_car)
 	new_car.find_child("*_Model").color = color
 	new_car.switches["Lights"] = false # They turn on when someone drives
+	if "Siren light" in new_car.switches:
+		new_car.switches["Siren light"] = false # So you can see which police car has policemen in it
 	for model in new_car.find_children("*", "MeshInstance3D", true, false):
 		model.visibility_range_end = tree_view_distance # Not drawn far away, like the trees
 	return new_car
@@ -651,7 +662,7 @@ func get_free_garage_spot() -> int:
 # This runs for everyone when someone respawns
 func add_garage_vehicle(spot : int, type : int, color : Color):
 	_garage_vehicles += 1
-	var new_car = add_vehicle(type % parked_vehicles.size(), "GarageVehicle" + str(_garage_vehicles), color)
+	var new_car = add_vehicle(parked_vehicles[type % parked_vehicles.size()], "GarageVehicle" + str(_garage_vehicles), color)
 	new_car.global_position = garage.to_global(GARAGE_SPOTS[spot] + Vector3.UP * 0.5)
 	new_car.global_basis = garage.global_basis
 	new_car.start() # The other vehicles did this when everyone was done loading

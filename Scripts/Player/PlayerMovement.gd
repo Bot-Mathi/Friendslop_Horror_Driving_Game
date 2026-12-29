@@ -114,7 +114,6 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var STORAGE_RAY = $Neck/Camera3D/StorageRay # Only sees the trunks, and the things in them
 @onready var RETICAL = $UserInterface/CenterContainer
 @onready var INTERACT_TEXT = $UserInterface/InteractText
-@onready var CAR_METER = $UserInterface/CarMeter
 @onready var HANDBRAKE_TEXT = $UserInterface/HandbrakeText
 @onready var BOOK = $Book
 @onready var INVENTORY_BAR = $UserInterface/InventoryBar
@@ -165,12 +164,14 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
 		get_tree().quit()
 
-	# First, so you can also take your flashlight while the Thin One drags you
+	# First, so you can also take your flashlight and turn it on while the Thin One drags you
 	for slot in belt.size():
 		if event.is_action_pressed("slot_" + str(slot + 1)):
 			INVENTORY_BAR.pop_up()
 			if can_use_hands():
 				ask_to_use_slot.rpc_id(1, slot)
+	if event.is_action_pressed("flashlight") and has_flashlight() and can_use_hands():
+		turn_flashlight.rpc(not carried.is_on)
 
 	if caught_by != null or is_tazed:
 		return
@@ -466,6 +467,15 @@ func put_away():
 		carried = null
 	else:
 		drop_part()
+
+func has_flashlight() -> bool:
+	return carried != null and carried.type == "Flashlight"
+
+@rpc("call_local")
+func turn_flashlight(on : bool):
+	if has_flashlight():
+		carried.is_on = on
+		INVENTORY_BAR.pop_up() # So you can see the battery
 
 func drop_everything():
 	drop_part()
@@ -847,7 +857,7 @@ func _physics_process(delta: float) -> void:
 	hold_door(delta)
 	put_on_part(delta)
 	update_interact_text()
-	update_car_meter()
+	update_handbrake_text()
 	HEALTH_TEXT.text = str(ceili(health)) + " HP"
 	STUN_BLUR.visible = is_down
 	STUN_BLUR.modulate.a = _lying # Fades away while you stand up
@@ -1010,14 +1020,9 @@ func update_interact_text():
 		var only_press = body.is_in_group("Handbrake") or body.is_in_group("Part")
 		INTERACT_TEXT.text = "PRESS (E)" if only_press else "HOLD (E)"
 
-func update_car_meter():
-	CAR_METER.visible = driving and not is_reading # The book shows the same
-	HANDBRAKE_TEXT.visible = driving and not is_reading
+func update_handbrake_text():
+	HANDBRAKE_TEXT.visible = driving and not is_reading # The book shows the same
 	if driving:
-		CAR_METER.get_node("Label").text = car.name.to_upper()
-		CAR_METER.value = car.PARTS.get_condition()
-		# Green when the car has all its parts, and red when most of them are gone
-		CAR_METER.self_modulate = Color.RED.lerp(Color.GREEN, CAR_METER.value / 100)
 		# Red when the handbrake is on
 		HANDBRAKE_TEXT.self_modulate = Color.RED if car.handbrake_on else Color.DIM_GRAY
 

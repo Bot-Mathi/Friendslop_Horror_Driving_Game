@@ -67,17 +67,6 @@ func get_open_battery() -> Node3D:
 	var is_closed = has_part("Hood") and not CAR.switches["Open hood"]
 	return null if is_closed or battery in missing else battery
 
-# How much of the vehicle is left. 100 is everything, and 0 is nothing
-func get_condition() -> float:
-	var all = 0.0
-	var left = 0.0
-	for part in parts:
-		var score = PARTS[part.name].score
-		all += score
-		if not part in missing:
-			left += score
-	return left / all * 100
-
 # What Don pays for the car. A part that is gone costs you its price
 func get_price(with_every_part : bool) -> int:
 	var price = body_price

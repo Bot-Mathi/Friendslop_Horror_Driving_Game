@@ -1,0 +1,70 @@
+extends Node3D
+
+# One place in the lobby, with a player and their vehicle.
+# When the player is ready, they sit in the vehicle with the lights on. Before that, they stand next to it
+
+const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
+const VESPA_ANIMATIONS = preload("res://Scenes/Player/VespaAnimations.tres")
+const HEADLIGHT_ENERGY = 2.0 # Much weaker than in the forest, because they point right at you
+
+var _vehicle : RigidBody3D
+var _vehicle_number : int = -1 # Which vehicle in VehicleChoices.gd it is. -1 is none
+
+@onready var PERSON = $Person
+@onready var ANIMATION = $Person/AnimationPlayer
+@onready var STANDING_PLACE = $StandingPlace
+@onready var NAME_TEXT = $NameText
+@onready var READY_TEXT = $NameText/ReadyText
+
+func _ready():
+	ANIMATION.add_animation_library("Vespa", VESPA_ANIMATIONS)
+
+# The choice is the same list as in Network.gd: The vehicle, the color, and if they are ready
+func show_player(player_name : String, choice : Array, ready_text : String):
+	show()
+	NAME_TEXT.text = player_name
+	READY_TEXT.text = ready_text
+	if choice[0] != _vehicle_number:
+		change_vehicle(choice[0])
+	_vehicle.find_child("*_Model").color = VehicleChoices.COLORS[choice[1]]
+	turn_lights(choice[2])
+	if choice[2]:
+		sit()
+	else:
+		PERSON.transform = STANDING_PLACE.transform
+		ANIMATION.play("Idle")
+
+func change_vehicle(number : int):
+	remove_vehicle()
+	_vehicle_number = number
+	_vehicle = VehicleChoices.VEHICLES[number].instantiate() # It is frozen until the game starts, so it just stands here
+	add_child(_vehicle)
+	for wheel in _vehicle.WHEELS:
+		wheel.compression = wheel.spring_length # Otherwise the wheels hang down, like when it is in the air
+	for headlight in _vehicle.get_node("Lights").headlights:
+		headlight.light_energy = HEADLIGHT_ENERGY
+	if "Siren light" in _vehicle.switches:
+		_vehicle.switches["Siren light"] = false
+
+func remove_vehicle():
+	if _vehicle != null:
+		_vehicle.queue_free()
+	_vehicle = null
+	_vehicle_number = -1
+
+# When nobody has this place
+func clear():
+	hide()
+	remove_vehicle()
+
+func turn_lights(on : bool):
+	_vehicle.switches["Lights"] = on
+	if not _vehicle.is_in_group("Vespa"):
+		_vehicle.CABIN_LIGHT.visible = on # So you can see who sits there
+
+func sit():
+	PERSON.global_transform = _vehicle.find_child("seat_pos").global_transform # The first seat is the driver's
+	ANIMATION.play("Vespa/Drive" if _vehicle.is_in_group("Vespa") else "Drive")
+
+func get_vehicle_name() -> String:
+	return _vehicle.scene_file_path.get_file().get_basename().capitalize()

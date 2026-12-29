@@ -61,12 +61,6 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Join"
 
-[node name="StartButton" type="Button" parent="Center/Box"]
-visible = false
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Start"
-
 [node name="InfoText" type="Label" parent="Center/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
@@ -75,4 +69,3 @@ autowrap_mode = 2
 
 [connection signal="pressed" from="Center/Box/Connect/HostButton" to="." method="_on_host_button_pressed"]
 [connection signal="pressed" from="Center/Box/Connect/JoinButton" to="." method="_on_join_button_pressed"]
-[connection signal="pressed" from="Center/Box/StartButton" to="." method="_on_start_button_pressed"]
