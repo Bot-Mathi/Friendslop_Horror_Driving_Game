@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/LandSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsMetal1.wav" id="PartLandsMetal1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsMetal2.wav" id="PartLandsMetal2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsMetal3.wav" id="PartLandsMetal3"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsWheel1.wav" id="PartLandsWheel1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsWheel2.wav" id="PartLandsWheel2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsSmall1.wav" id="PartLandsSmall1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsSmall2.wav" id="PartLandsSmall2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartLandsSmall3.wav" id="PartLandsSmall3"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PartLandsMetal"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("PartLandsMetal1")
+stream_1/stream = ExtResource("PartLandsMetal2")
+stream_2/stream = ExtResource("PartLandsMetal3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PartLandsWheel"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("PartLandsWheel1")
+stream_1/stream = ExtResource("PartLandsWheel2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PartLandsSmall"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("PartLandsSmall1")
+stream_1/stream = ExtResource("PartLandsSmall2")
+stream_2/stream = ExtResource("PartLandsSmall3")
+
+[node name="LandSounds" type="Node3D"]
+script = ExtResource("script")
+
+[node name="PartLandsMetal" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PartLandsMetal")
+unit_size = 5.0
+max_distance = 60.0
+
+[node name="PartLandsWheel" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PartLandsWheel")
+unit_size = 5.0
+max_distance = 60.0
+
+[node name="PartLandsSmall" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PartLandsSmall")
+unit_size = 3.0
+max_distance = 40.0

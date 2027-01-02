@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="AudioStream" path="res://Sounds/GasStation/GasStationLoop.wav" id="loop"]
+
+[node name="GasStationSound" type="AudioStreamPlayer3D"]
+process_mode = 3
+stream = ExtResource("loop")
+unit_size = 4.0
+autoplay = true
+max_distance = 20.0

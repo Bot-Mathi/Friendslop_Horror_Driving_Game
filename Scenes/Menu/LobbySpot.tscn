@@ -6,6 +6,33 @@
 [ext_resource type="FontFile" path="res://Fonts/BarlowCondensed-Medium.woff2" id="medium"]
 [ext_resource type="Script" path="res://Scripts/Player/PlayerModel.gd" id="player_model"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Rollerblade.tscn" id="rollerblade"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/CarDrops1.wav" id="car_drops1"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/CarDrops2.wav" id="car_drops2"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/CarDrops3.wav" id="car_drops3"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/VespaDrops1.wav" id="vespa_drops1"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/VespaDrops2.wav" id="vespa_drops2"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/RollerbladesDrop1.wav" id="rollerblades_drop1"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/RollerbladesDrop2.wav" id="rollerblades_drop2"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/PutOn.wav" id="put_on"]
+
+[sub_resource type="AudioStreamRandomizer" id="CarDrops"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("car_drops1")
+stream_1/stream = ExtResource("car_drops2")
+stream_2/stream = ExtResource("car_drops3")
+
+[sub_resource type="AudioStreamRandomizer" id="VespaDrops"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("vespa_drops1")
+stream_1/stream = ExtResource("vespa_drops2")
+
+[sub_resource type="AudioStreamRandomizer" id="RollerbladesDrop"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("rollerblades_drop1")
+stream_1/stream = ExtResource("rollerblades_drop2")
 
 [node name="LobbySpot" type="Node3D"]
 visible = false
@@ -60,5 +87,21 @@ font = ExtResource("medium")
 font_size = 36
 outline_size = 12
 vertical_alignment = 0
+
+[node name="CarDrops" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("CarDrops")
+unit_size = 10.0
+
+[node name="VespaDrops" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("VespaDrops")
+unit_size = 10.0
+
+[node name="RollerbladesDrop" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("RollerbladesDrop")
+unit_size = 10.0
+
+[node name="PutOn" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("put_on")
+unit_size = 10.0
 
 [editable path="Person"]

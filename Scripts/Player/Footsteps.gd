@@ -4,7 +4,7 @@ extends RayCast3D
 
 @export var pitch : float = 1.0 # Lower sounds heavier
 
-@onready var ASPHALT = $Asphalt # Each of these has five different steps, and picks a random one
+@onready var ASPHALT = $Asphalt # Each of these has different steps, and picks a random one
 @onready var DIRT = $Dirt
 @onready var GRASS = $Grass
 

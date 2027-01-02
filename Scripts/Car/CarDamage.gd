@@ -8,8 +8,9 @@ signal crash(crash_speed : float) # Every crash that hurts
 signal big_crash(crash_velocity : Vector3) # Throws everyone out of the car
 
 const CRASH_TIME = 0.05 # One crash is often many small hits, first the roots and then the tree. This is how long we add them together
+const CRASH_START = 3.0 # Losing this much speed all at once is the start of a crash
 
-@export var safe_speed : float = 3.0 # Crashes slower than this do nothing
+@export var safe_speed : float = 6.9 # Crashes slower than this do nothing. 6.9 is 25 km/h
 @export var throw_out_speed : float = 22.2 # Drive faster than this (80 km/h) when you crash, and you fly out of the car
 
 var _last_velocity : Vector3
@@ -35,7 +36,7 @@ func _physics_process(delta: float) -> void:
 		_crash_timer -= delta
 		if _crash_timer <= 0:
 			finish_crash()
-	elif get_lost_speed(_last_velocity) > safe_speed:
+	elif get_lost_speed(_last_velocity) > CRASH_START:
 		_velocity_before = _last_velocity
 		_crash_timer = CRASH_TIME
 		_other_car = get_other_car()
@@ -55,13 +56,16 @@ func get_other_car() -> RigidBody3D:
 
 func finish_crash():
 	var crash_speed = get_lost_speed(_velocity_before)
-	has_crashed.rpc(crash_speed)
 
 	# A tree stands still, but another car rolls away, so you lose less speed. The parts still feel the whole hit,
 	# and that is the speed both cars lost together. The heaviest car loses the least
 	var hit_speed = crash_speed
 	if _other_car != null:
 		hit_speed += crash_speed * CAR.mass / _other_car.mass
+	if hit_speed < safe_speed:
+		return
+
+	has_crashed.rpc(crash_speed)
 	if not CAR.is_unbreakable:
 		CAR.PARTS.crash(hit_speed, _velocity_before)
 

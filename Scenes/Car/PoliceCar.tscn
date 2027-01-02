@@ -3,7 +3,9 @@
 [ext_resource type="AudioStream" path="res://Sounds/Horn.wav" id="horn_sound"]
 [ext_resource type="Script" path="res://Scripts/Car/PoliceCar.gd" id="1_02hxf"]
 [ext_resource type="Script" uid="uid://c535jvdt6hxct" path="res://Scripts/Car/wheel.gd" id="7_4iter"]
-[ext_resource type="AudioStream" uid="uid://dcq10hcl3mrff" path="res://Sounds/Engine.wav" id="10_2q5ox"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/PoliceEngine.tscn" id="engine_sound"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/PoliceEngineStarts.wav" id="engine_starts"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/PoliceEngineStops.wav" id="engine_stops"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Smoke.tscn" id="11_ynajl"]
 [ext_resource type="Script" path="res://Scripts/Car/CarDamage.gd" id="12_damage"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Car/Car_Handbrake.glb" id="13_handbrake"]
@@ -28,6 +30,10 @@
 [ext_resource type="Script" path="res://Scripts/Car/CarParts.gd" id="parts"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Engine_Smoke.tscn" id="engine_smoke"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/Electricity.tscn" id="electricity"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/CrashSounds.tscn" id="crash_sounds"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/PartSounds.tscn" id="part_sounds"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/DrivingSounds.tscn" id="driving_sounds"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/OpenSounds.tscn" id="open_sounds"]
 [ext_resource type="PackedScene" path="res://Scenes/Car/EMP.tscn" id="emp"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Back_Door_L.glb" id="40_back_door_l"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Parts/Police_Back_Door_R.glb" id="41_back_door_r"]
@@ -42,6 +48,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/Items/Crowbar.tscn" id="crowbar"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Frying_Pan.tscn" id="frying_pan"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Cables.tscn" id="cables"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/CarMoths.tscn" id="car_moths"]
 
 [sub_resource type="Curve" id="Curve_bt7kc"]
 _data = [Vector2(0, 0.494505), 0.0, 2.04495, 0, 0, Vector2(0.4393204, 0.8598131), 1.0406672, 1.0406672, 0, 0, Vector2(1, 0.758242), -2.03956, 0.0, 0, 0]
@@ -129,6 +136,9 @@ properties/21/replication_mode = 1
 properties/22/path = NodePath(".:brake")
 properties/22/spawn = false
 properties/22/replication_mode = 1
+properties/23/path = NodePath(".:gear")
+properties/23/spawn = false
+properties/23/replication_mode = 1
 
 [sub_resource type="BoxShape3D" id="TrunkFloor"]
 size = Vector3(1.3, 0.1, 1)
@@ -298,8 +308,19 @@ monitorable = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.97, 0.2)
 shape = SubResource("BoxShape3D_fbuiu")
 
-[node name="EngineSound" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("10_2q5ox")
+[node name="EngineSound" parent="." instance=ExtResource("engine_sound")]
+
+[node name="EngineStarts" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("engine_starts")
+unit_size = 4.0
+max_db = 0.0
+max_distance = 60.0
+
+[node name="EngineStops" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("engine_stops")
+unit_size = 4.0
+max_db = 0.0
+max_distance = 60.0
 
 [node name="HornSound" type="AudioStreamPlayer3D" parent="."]
 stream = ExtResource("horn_sound")
@@ -321,6 +342,14 @@ public_visibility = false
 
 [node name="Damage" type="Node" parent="."]
 script = ExtResource("12_damage")
+
+[node name="CrashSounds" parent="." instance=ExtResource("crash_sounds")]
+
+[node name="PartSounds" parent="." instance=ExtResource("part_sounds")]
+
+[node name="DrivingSounds" parent="." instance=ExtResource("driving_sounds")]
+
+[node name="OpenSounds" parent="." instance=ExtResource("open_sounds")]
 
 [node name="Parts" type="Node" parent="."]
 script = ExtResource("parts")
@@ -390,6 +419,9 @@ transform = Transform3D(-1, 0, 0, 0, 0.9397, 0.342, 0, 0.342, -0.9397, 0, 0.75, 
 light_color = Color(1, 0.05, 0.02, 1)
 spot_range = 8.0
 spot_angle = 75.0
+
+[node name="Moths" parent="." instance=ExtResource("car_moths")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -2.85)
 
 [node name="Storage" type="StaticBody3D" parent="." node_paths=PackedStringArray("lid")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 2.065)
@@ -513,6 +545,9 @@ transform = Transform3D(0.8574, -0.0077, 0.5146, 0.0148, 0.9998, -0.0098, -0.514
 
 [node name="Peek" type="Marker3D" parent="DollPoses/Top_Right"]
 transform = Transform3D(1, 0, 0, 0, 0.7555, 0.6552, 0, -0.6552, 0.7555, -0.42, 1.5494, -0.1)
+
+[node name="BatGrip" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
 
 [connection signal="area_entered" from="BushDetector" to="." method="_on_bush_detector_area_entered"]
 [connection signal="body_entered" from="BushDetector" to="." method="_on_bush_detector_body_entered"]

@@ -42,6 +42,7 @@ var rollerblades : RigidBody3D: # The ones on your feet. It is null if you don't
 			PLAYER.BODY.show_rollerblades(false)
 var pairs : int = 0 # How many pairs you got from the game. Each pair needs its own name (Players.gd)
 var is_pushing : bool = false # The Synchronizer node sends it to your friends, so they see the right animation
+var is_braking : bool = false # It is also sent to them, so they can hear it
 var stamina_use : float = 0.0 # How much stamina the hill costs each second. Sprinting costs extra (PlayerMovement.gd)
 var _take_off_timer : float = 0.0
 var _climb_speed : float = 0.0 # How fast the hill moves you up. Less than 0 is down
@@ -62,7 +63,7 @@ func can_put_on() -> bool:
 func can_take_off() -> bool:
 	if rollerblades == null or PLAYER._relative_pitch > deg_to_rad(LOOK_DOWN) or PLAYER.caught_by != null or not PLAYER.can_use_hands():
 		return false
-	if PLAYER.has_big_part() or PLAYER._place != null or PLAYER.get_storage() != null or PLAYER.get_battery_car() != null:
+	if PLAYER.has_big_part() or PLAYER._place != null or PLAYER.get_storage() != null or PLAYER.get_hood_car() != null or PLAYER.get_battery_car() != null:
 		return false
 	return not PLAYER.can_interact()
 
@@ -114,6 +115,7 @@ func skate(delta : float):
 	PLAYER.fall(delta)
 	PLAYER.jump(delta)
 	is_pushing = false
+	is_braking = false
 	if vehicle != null:
 		get_pulled(delta)
 	elif PLAYER.is_on_floor():
@@ -187,6 +189,7 @@ func roll(delta : float):
 	var brake = ROLL_BRAKE + AIR_BRAKE * velocity.length_squared()
 	if Input.is_action_pressed("back"):
 		brake = BRAKE
+		is_braking = true
 	elif is_rough and (not direction or velocity.length() > top_speed):
 		brake = ROUGH_BRAKE
 	velocity = velocity.move_toward(Vector3.ZERO, brake * delta)
@@ -228,7 +231,7 @@ func let_go():
 func check_grip():
 	if vehicle == null:
 		return
-	if rollerblades == null or not has_free_hand() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if rollerblades == null or vehicle.carried_by != null or not has_free_hand() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		let_go.rpc()
 
 # Your arm pulls you towards the spot. If it can't keep up with the vehicle, you lose your grip

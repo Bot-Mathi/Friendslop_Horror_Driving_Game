@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Player/SkatingSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/RollAsphalt.wav" id="RollAsphalt"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/RollRough.wav" id="RollRough"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/Push1.wav" id="Push1"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/Push2.wav" id="Push2"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/Push3.wav" id="Push3"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/Brake.wav" id="Brake"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/PutOn.wav" id="PutOn"]
+[ext_resource type="AudioStream" path="res://Sounds/Rollerblades/TakeOff.wav" id="TakeOff"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_Push"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("Push1")
+stream_1/stream = ExtResource("Push2")
+stream_2/stream = ExtResource("Push3")
+
+[node name="SkatingSounds" type="Node3D"]
+script = ExtResource("script")
+
+[node name="RollAsphalt" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("RollAsphalt")
+volume_db = -80.0
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="RollRough" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("RollRough")
+volume_db = -80.0
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="Push" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_Push")
+volume_db = -3.0
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="Brake" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("Brake")
+volume_db = -80.0
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="PutOn" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("PutOn")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="TakeOff" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("TakeOff")
+unit_size = 2.0
+max_distance = 40.0

@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Monsters/MothSwarm.gd" id="script"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/MothCloud.tscn" id="cloud"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
+[ext_resource type="AudioStream" path="res://Sounds/Moths/FlutterLoop.wav" id="flutter"]
+
+[node name="MothSwarm" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Cloud" parent="." instance=ExtResource("cloud")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.7, 0)
+amount = 60
+
+[node name="Flutter" type="AudioStreamPlayer3D" parent="."]
+process_mode = 3
+stream = ExtResource("flutter")
+unit_size = 3.0
+autoplay = true
+max_distance = 15.0
+
+[node name="MapMarker" parent="." instance=ExtResource("map_marker")]
+is_enemy = true
+view_angle = 360.0
+text = "1: Circling a streetlight"

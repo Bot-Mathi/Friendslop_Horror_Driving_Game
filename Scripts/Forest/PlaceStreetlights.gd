@@ -30,6 +30,7 @@ func place_streetlight(type : PackedScene, road_point : Vector2, next_point : Ve
 			return
 
 	var streetlight = type.instantiate()
+	streetlight.name = "Streetlight" + str(get_child_count() + 1) # It has to have the same name for everyone
 	streetlight.position = Vector3(pos.x, map._heights[i], pos.y)
 	streetlight.rotation.y = to_side.angle_to(Vector2.LEFT) # Point the lamp at the road
 	add_child(streetlight)

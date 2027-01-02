@@ -50,7 +50,7 @@ const VIEW_SIZE = Vector2(1.4, 0.8) # How much of the world fits on a screen, on
 @export var longest_wait : float = 10.0
 @export var peek_time : float = 7.5 # Seconds from she giggles until she jumps on your face
 @export var damage : float = 5.0 # HP the player loses each second she is on their face
-@export var shake_off_speed : float = 5.5 # A crash has to be faster than this to throw her off (20 km/h)
+@export var shake_off_speed : float = 6.9 # A crash has to be faster than this to throw her off (25 km/h)
 
 var map : Node3D # PlaceMonsters.gd sets this
 var state : int = CRAWL
@@ -65,13 +65,17 @@ var _was_watched : bool = false # Someone has looked at her since she moved
 var _check_timer : float = 0.0
 var _send_timer : float = 0.0
 var _crawl_goal : Vector3 # Where she is on the host's computer
+var _still_time : float = 0.0 # Seconds since she crawled
 
 @onready var MODEL = $Doll
 @onready var ANIMATION = $Doll/AnimationPlayer
 @onready var MAP_MARKER = $MapMarker
-@onready var GIGGLE = $Giggle
-@onready var SCRATCH = $Scratch
-@onready var SCREAM = $Scream
+@onready var CRAWL_LOOP = $CrawlLoop
+@onready var GIGGLE = $Giggle # Picks a random one of three
+@onready var WARNING = $Warning
+@onready var JUMP_SOUND = $Jump
+@onready var LAND = $LandOnFace
+@onready var FLY_OFF = $FlyOff
 
 func _ready():
 	ANIMATION.add_animation_library("Car", preload("res://Scenes/Monsters/DollAnimations.tres"))
@@ -83,6 +87,7 @@ func _ready():
 	Network.everyone_loaded.connect(start)
 
 func start():
+	CRAWL_LOOP.play()
 	set_physics_process(true)
 
 # The parts on the ground glow, but she is harder to find
@@ -96,6 +101,8 @@ func change_state(new_state : int, animation : String):
 	_was_watched = false
 	MAP_MARKER.text = TEXTS[state]
 	ANIMATION.play(animation)
+	if state != CRAWL:
+		CRAWL_LOOP.stop()
 	if _car != null and not state in [ON_CAR, WAIT, PEEK, JUMP]:
 		_car.get_node("Damage").crash.disconnect(shake_off)
 		_car = null
@@ -194,19 +201,19 @@ func climb_on(car_path : NodePath, way : int, pose : int):
 
 	var is_last = pose == marker.get_parent().get_child_count() - 1
 	change_state(WAIT if is_last else ON_CAR, marker.name if marker.name == "Crawl" else "Car/" + marker.name)
-	[GIGGLE, SCRATCH].pick_random().play()
+	GIGGLE.play()
 
 @rpc("any_peer", "call_local")
 func peek(player_path : NodePath):
 	change_state(PEEK, ANIMATION.assigned_animation) # The same pose, so she just stays there
 	_victim = get_node(player_path)
-	GIGGLE.play()
+	WARNING.play()
 
 # From the last pose to the face. Peek and Cling have their own animation for it
 @rpc("any_peer", "call_local")
 func jump():
 	change_state(JUMP, ANIMATION.assigned_animation + "_Jump")
-	GIGGLE.play()
+	JUMP_SOUND.play()
 
 @rpc("any_peer", "call_local")
 func jump_on_face(player_path : NodePath):
@@ -216,6 +223,7 @@ func jump_on_face(player_path : NodePath):
 	hold_on_to(_victim.CAMERA, FACE_PLACE)
 	rotation.y = PI # She looks at them
 	SHAPE.disabled = _victim.is_multiplayer_authority() # You can't pull her off your own face
+	LAND.play()
 
 # A crash or a friend throws her away. She flies further than the people in the car
 @rpc("any_peer", "call_local")
@@ -229,7 +237,7 @@ func fly_off(velocity : Vector3):
 		add_collision_exception_with(car) # So she doesn't get stuck in it
 	let_go(map, velocity)
 	angular_velocity = Vector3(8, 3, 0)
-	SCREAM.play()
+	FLY_OFF.play()
 
 @rpc("any_peer", "call_local")
 func start_crawling(place : Vector3):
@@ -240,6 +248,7 @@ func start_crawling(place : Vector3):
 	reset_physics_interpolation()
 	_crawl_goal = place
 	change_state(CRAWL, "Crawling")
+	CRAWL_LOOP.play()
 
 @rpc("any_peer", "call_local")
 func giggle():
@@ -338,7 +347,12 @@ func crawl(delta : float):
 			crawl_to_car(delta)
 		else:
 			global_position = global_position.move_toward(_crawl_goal, crawl_speed * 2 * delta)
-	ANIMATION.speed_scale = 0.0 if global_position == old_position else 1.0
+	var is_still = global_position == old_position
+	ANIMATION.speed_scale = 0.0 if is_still else 1.0
+
+	# On your friends' computers she also stands still for a short moment each time she waits for the next message from the host
+	_still_time = _still_time + delta if is_still else 0.0
+	CRAWL_LOOP.stream_paused = _is_watched or _still_time > SEND_TIME
 
 	_send_timer -= delta
 	if multiplayer.is_server() and _send_timer <= 0 and global_position != _crawl_goal:

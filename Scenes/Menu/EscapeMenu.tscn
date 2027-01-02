@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Menu/EscapeMenu.gd" id="escape_menu"]
+
+[node name="EscapeMenu" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_force_pass_scroll_events = false
+color = Color(0.035, 0.042, 0.052, 0.8)
+script = ExtResource("escape_menu")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="FootageButton" type="Button" parent="Center/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Show wildlife footage"
+
+[node name="LobbyButton" type="Button" parent="Center/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Leave to lobby"
+
+[node name="ExitButton" type="Button" parent="Center/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Exit"
+
+[node name="HostText" type="Label" parent="Center/Box"]
+modulate = Color(1, 1, 1, 0.5)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Only the host can end the game for everyone"
+horizontal_alignment = 1
+
+[connection signal="pressed" from="Center/Box/FootageButton" to="." method="_on_footage_button_pressed"]
+[connection signal="pressed" from="Center/Box/LobbyButton" to="." method="_on_lobby_button_pressed"]
+[connection signal="pressed" from="Center/Box/ExitButton" to="." method="_on_exit_button_pressed"]

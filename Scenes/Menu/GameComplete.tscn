@@ -52,5 +52,11 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Back to the lobby"
 
+[node name="ExitButton" type="Button" parent="Background/Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Exit"
+
 [connection signal="pressed" from="Background/Center/Box/LobbyButton" to="." method="_on_lobby_button_pressed"]
+[connection signal="pressed" from="Background/Center/Box/ExitButton" to="." method="_on_exit_button_pressed"]
 [connection signal="finished" from="Replay" to="." method="_on_replay_finished"]

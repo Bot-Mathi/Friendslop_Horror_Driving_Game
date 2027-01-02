@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/OpenSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/DoorOpens1.wav" id="DoorOpens1"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/DoorOpens2.wav" id="DoorOpens2"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/DoorCloses1.wav" id="DoorCloses1"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/DoorCloses2.wav" id="DoorCloses2"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/HoodOpens.wav" id="HoodOpens"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/HoodCloses.wav" id="HoodCloses"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/TrunkOpens.wav" id="TrunkOpens"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/TrunkCloses.wav" id="TrunkCloses"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/HandbrakeOn.wav" id="HandbrakeOn"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/HandbrakeOff.wav" id="HandbrakeOff"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_DoorOpens"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("DoorOpens1")
+stream_1/stream = ExtResource("DoorOpens2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_DoorCloses"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("DoorCloses1")
+stream_1/stream = ExtResource("DoorCloses2")
+
+[node name="OpenSounds" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+script = ExtResource("script")
+
+[node name="DoorOpens" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_DoorOpens")
+unit_size = 3.0
+max_db = 0.0
+max_distance = 40.0
+
+[node name="DoorCloses" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_DoorCloses")
+unit_size = 3.0
+max_db = 0.0
+max_distance = 50.0
+
+[node name="HoodOpens" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("HoodOpens")
+unit_size = 3.0
+max_db = 0.0
+max_distance = 40.0
+
+[node name="HoodCloses" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("HoodCloses")
+unit_size = 3.0
+max_db = 0.0
+max_distance = 50.0
+
+[node name="TrunkOpens" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("TrunkOpens")
+unit_size = 3.0
+max_db = 0.0
+max_distance = 40.0
+
+[node name="TrunkCloses" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("TrunkCloses")
+unit_size = 3.0
+max_db = 0.0
+max_distance = 50.0
+
+[node name="HandbrakeOn" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("HandbrakeOn")
+unit_size = 1.5
+max_db = 0.0
+max_distance = 20.0
+
+[node name="HandbrakeOff" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("HandbrakeOff")
+unit_size = 1.5
+max_db = 0.0
+max_distance = 20.0

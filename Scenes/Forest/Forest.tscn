@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://Scenes/Car/PoliceCar.tscn" id="8_8esar"]
 [ext_resource type="PackedScene" path="res://Scenes/Forest/Ambience.tscn" id="ambience"]
+[ext_resource type="PackedScene" path="res://Scenes/Forest/BatNest.tscn" id="bat_nest"]
 [ext_resource type="PackedScene" path="res://Scenes/Props/Bush.tscn" id="bush"]
 [ext_resource type="PackedScene" uid="uid://cw735aynu8yq6" path="res://Scenes/Car/Car.tscn" id="car"]
 [ext_resource type="PackedScene" uid="uid://c32u3abdtg02u" path="res://Models/HighPoly/Trees/Pine_Crooked.glb" id="crooked"]
@@ -22,20 +23,25 @@
 [ext_resource type="PackedScene" uid="uid://ch20qcse6hrou" path="res://Models/HighPoly/Foliage/Grass_Tall.glb" id="grass_tall"]
 [ext_resource type="Material" uid="uid://dkx5n26g8ic8t" path="res://Models/HighPoly/Ground/Ground.tres" id="GroundMaterial"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Key.tscn" id="key"]
-[ext_resource type="PackedScene" path="res://Scenes/Props/Ramp.tscn" id="ramp"]
 [ext_resource type="BoxMesh" uid="uid://0kwjpgsitfdp" path="res://Models/HighPoly/Ground/RoadLine.tres" id="LineMesh"]
 [ext_resource type="PackedScene" uid="uid://ctfrxtmjwheur" path="res://Models/HighPoly/Props/Log.glb" id="log"]
 [ext_resource type="Script" uid="uid://divst3x0vmums" path="res://Scripts/Forest/MapGeneration.gd" id="map"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/MothSwarm.tscn" id="moth_swarm"]
 [ext_resource type="PackedScene" uid="uid://dcpj3ws2v40mt" path="res://Models/HighPoly/Foliage/Mushrooms.glb" id="mushrooms"]
 [ext_resource type="PackedScene" uid="uid://dap7p8f2rvbqo" path="res://Models/HighPoly/Trees/Pine_Old.glb" id="old"]
+[ext_resource type="Script" uid="uid://fyy4vtxjwwso" path="res://Scripts/Forest/PlaceBatNests.gd" id="place_bat_nests"]
 [ext_resource type="Script" uid="uid://b87kytikoojmk" path="res://Scripts/Forest/PlaceDolls.gd" id="place_dolls"]
 [ext_resource type="Script" uid="uid://c3vmgi201d0si" path="res://Scripts/Don/PlaceKey.gd" id="place_key"]
+[ext_resource type="Script" uid="uid://bqg80bejg20nv" path="res://Scripts/Forest/PlaceMoths.gd" id="place_moths"]
 [ext_resource type="Script" uid="uid://1grptegxtsjh" path="res://Scripts/Forest/PlacePoliceCars.gd" id="place_police_cars"]
 [ext_resource type="Script" uid="uid://dgift0rh8wrmn" path="res://Scripts/Forest/PlaceProps.gd" id="place_props"]
+[ext_resource type="Script" uid="uid://m0p0nq3rcw8w" path="res://Scripts/Forest/PlaceRamps.gd" id="place_ramps"]
 [ext_resource type="Script" uid="uid://b0y7l1mdqcme" path="res://Scripts/Forest/PlaceStreetlights.gd" id="place_streetlights"]
 [ext_resource type="Script" uid="uid://ctcxnxiag3uc0" path="res://Scripts/Forest/PlaceThinOnes.gd" id="place_thin_ones"]
 [ext_resource type="PackedScene" uid="uid://cepsfo8qo438x" path="res://Scenes/Player/Player.tscn" id="player"]
 [ext_resource type="Script" uid="uid://cq346ofjhwsqj" path="res://Scripts/Multiplayer/Players.gd" id="players"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Ramp.tscn" id="ramp"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/Ramp_Steep.tscn" id="ramp_steep"]
 [ext_resource type="Script" uid="uid://ttgeeb0fif7d" path="res://Scripts/Replay/Recorder.gd" id="recorder"]
 [ext_resource type="Script" uid="uid://ckmumr2c6s820" path="res://Scripts/Forest/RoadLines.gd" id="road_lines"]
 [ext_resource type="PackedScene" uid="uid://dxoomws3w1sec" path="res://Models/HighPoly/Foliage/Rock.glb" id="rock"]
@@ -65,12 +71,15 @@ sky_material = SubResource("SkyMaterial")
 
 [sub_resource type="Environment" id="Environment"]
 background_mode = 2
+background_energy_multiplier = 0.5
 sky = SubResource("Sky")
+sky_rotation = Vector3(0, 3.2463124, 0)
 glow_enabled = true
 fog_enabled = true
 fog_mode = 1
 fog_light_color = Color(0.035, 0.042, 0.052, 1)
 fog_density = 1.0
+fog_sky_affect = 0.0
 fog_depth_curve = 0.6
 fog_depth_begin = 3.0
 fog_depth_end = 80.0
@@ -131,15 +140,15 @@ directional_shadow_max_distance = 60.0
 
 [node name="Map" type="Node3D" parent="." unique_id=581439539 node_paths=PackedStringArray("rubble", "garage")]
 script = ExtResource("map")
-map_length = 500.0
+map_width = 700.0
+map_length = 700.0
 road_width = 7.0
 road_spacing = 90.0
-road_loops = 0.3
+road_loops = 0.425
 road_noise = SubResource("RoadNoise")
 rubble = NodePath("Rubble")
 trail_count = 40
 trail_width = 5.0
-ramp = ExtResource("ramp")
 garage = NodePath("../Garage")
 gas_stations = Array[PackedScene]([ExtResource("gas_moldy"), ExtResource("gas_burnt"), ExtResource("gas_wooden")])
 parked_vehicles = Array[PackedScene]([ExtResource("car"), ExtResource("vespa")])
@@ -159,6 +168,19 @@ multimesh = SubResource("Stones")
 [node name="Key" type="Node3D" parent="." unique_id=771547084]
 script = ExtResource("place_key")
 key = ExtResource("key")
+
+[node name="Ramps" type="Node3D" parent="." unique_id=1646567709 node_paths=PackedStringArray("map")]
+script = ExtResource("place_ramps")
+map = NodePath("../Map")
+ramps = Array[PackedScene]([ExtResource("ramp"), ExtResource("ramp_steep")])
+
+[node name="BatNests" type="Node3D" parent="." unique_id=244127102 node_paths=PackedStringArray("map")]
+script = ExtResource("place_bat_nests")
+map = NodePath("../Map")
+nest = ExtResource("bat_nest")
+bat_count = 2
+parts_on_pile = 5
+car_on_pile_chance = 0.3
 
 [node name="Streetlights" type="Node3D" parent="." unique_id=1217586960 node_paths=PackedStringArray("map")]
 script = ExtResource("place_streetlights")
@@ -226,7 +248,7 @@ script = ExtResource("place_police_cars")
 map = NodePath("../Map")
 monster = ExtResource("8_8esar")
 start_count = 2
-most = 3
+most = 4
 minutes_between = 10.0
 
 [node name="ThinOnes" type="Node3D" parent="." unique_id=131872350 node_paths=PackedStringArray("map")]
@@ -240,8 +262,13 @@ most = 8
 script = ExtResource("place_dolls")
 map = NodePath("../Map")
 monster = ExtResource("doll")
-most = 4
+most = 3
 minutes_between = 8.0
+
+[node name="Moths" type="Node3D" parent="." unique_id=1200553009 node_paths=PackedStringArray("streetlights")]
+script = ExtResource("place_moths")
+streetlights = NodePath("../Streetlights")
+swarm = ExtResource("moth_swarm")
 
 [node name="Recorder" type="Node" parent="." unique_id=548786022 groups=["Recorder"]]
 script = ExtResource("recorder")

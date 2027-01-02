@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://Scripts/Monsters/ThinOne.gd" id="thin_one_script"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Thin_One.glb" id="thin_one"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/ThinOneSounds.tscn" id="thin_one_sounds"]
 
 [sub_resource type="CapsuleShape3D" id="Shape"]
 radius = 0.35
@@ -31,6 +32,8 @@ shape = SubResource("Shape")
 [node name="MapMarker" parent="." instance=ExtResource("map_marker")]
 is_enemy = true
 view_angle = 360.0
+
+[node name="ThinOneSounds" parent="." instance=ExtResource("thin_one_sounds")]
 
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_interval = 0.05

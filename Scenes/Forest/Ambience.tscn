@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://Scripts/Forest/Ambience.gd" id="script"]
 [ext_resource type="Mesh" path="res://Models/HighPoly/Foliage/Leaf.tres" id="LeafMesh"]
+[ext_resource type="PackedScene" path="res://Scenes/Forest/ForestSounds.tscn" id="forest_sounds"]
 
 [sub_resource type="Gradient" id="LeafColorList"]
 interpolation_mode = 1
@@ -93,5 +94,7 @@ cast_shadow = 0
 [node name="FindTreesTimer" type="Timer" parent="."]
 wait_time = 0.5
 autostart = true
+
+[node name="ForestSounds" parent="." instance=ExtResource("forest_sounds")]
 
 [connection signal="timeout" from="FindTreesTimer" to="." method="find_near_trees"]

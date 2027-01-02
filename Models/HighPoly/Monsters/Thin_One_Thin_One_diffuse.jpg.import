@@ -3,9 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du6xgd442t6co"
-path.s3tc="res://.godot/imported/Thin_One_Thin_One_diffuse.jpg-9dd44d3fd3f92ce12e24ebad7c62ba4c.s3tc.ctex"
+path.etc2="res://.godot/imported/Thin_One_Thin_One_diffuse.jpg-9dd44d3fd3f92ce12e24ebad7c62ba4c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,12 +15,13 @@ generator_parameters={
 [deps]
 
 source_file="res://Models/HighPoly/Monsters/Thin_One_Thin_One_diffuse.jpg"
-dest_files=["res://.godot/imported/Thin_One_Thin_One_diffuse.jpg-9dd44d3fd3f92ce12e24ebad7c62ba4c.s3tc.ctex"]
+dest_files=["res://.godot/imported/Thin_One_Thin_One_diffuse.jpg-9dd44d3fd3f92ce12e24ebad7c62ba4c.etc2.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -29,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

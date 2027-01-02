@@ -5,8 +5,10 @@
 [ext_resource type="PackedScene" path="res://Scenes/GasStation/Door_Shop.tscn" id="Door_Shop"]
 [ext_resource type="PackedScene" path="res://Scenes/GasStation/Door_Workshop.tscn" id="Door_Workshop"]
 [ext_resource type="PackedScene" path="res://Scenes/GasStation/GasPump.tscn" id="GasPump"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/GasStationSound.tscn" id="GasStationSound"]
 [ext_resource type="Script" path="res://Scripts/Props/Streetlight.gd" id="light_script"]
 [ext_resource type="Shader" path="res://Shaders/light_beam.gdshader" id="beam"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/LightSounds.tscn" id="light_sounds"]
 
 [sub_resource type="StandardMaterial3D" id="GlowingGlass"]
 albedo_color = Color(0.75, 0.85, 1, 1)
@@ -91,6 +93,12 @@ spot_angle_attenuation = 0.8
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.815, 0)
 cast_shadow = 0
 mesh = SubResource("BeamMesh")
+
+[node name="LightSounds" parent="CanopyLight" instance=ExtResource("light_sounds")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.58, 0)
+
+[node name="GasStationSound" parent="." instance=ExtResource("GasStationSound")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2, 5.7)
 
 [node name="PartSpots" type="Node3D" parent="."]
 

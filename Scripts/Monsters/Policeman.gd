@@ -15,6 +15,7 @@ extends CharacterBody3D
 #     If the player drives, it stuns the car instead, so it stops. After 10 seconds the car works again
 # 6: If the police car is stolen, they walk along the road and inspect every car that stands still.
 #    They guard an empty car for a while, and if they find the police car, they take it back
+# 7: If the bat drops the police car on its pile, they get out and look around for players. They wait there until everyone is gone
 # When they walk or wait, they turn their heads all the time. In 5 and 6 they also stop sometimes and look behind them.
 # A car can knock them over. While he grabs or kills a player, even a slow car does it, and then he lets go of them
 # PoliceCar.gd does 1 and 2, and finds the way in 6. The host decides everything, and change_state tells the others
@@ -56,7 +57,7 @@ const HEAD_TURN = 70.0 # How many degrees he turns his head to each side
 const HEAD_SPEED = 1.3 # Higher means he turns it faster
 const LOOK_BACK_TIME = 2.0 # Seconds he stops and looks behind him
 
-const KNOCK_OVER_SPEED = 5.5 # A slower car just pushes him. It is the same for the players
+const KNOCK_OVER_SPEED = 6.9 # A slower car just pushes him. It is the same for the players
 const SMALL_KNOCK_SPEED = 0.8 # Enough while he grabs or kills a player, so your friends can save you
 const HIT_UP_SPEED = 4.0 # How fast he flies up. A slow car doesn't throw him that high
 const SLIDE_BRAKE = 12.0 # How fast he stops sliding on the ground
@@ -150,6 +151,7 @@ func change_state(new_state : int):
 	_is_catching_up = false
 	_look_back_timer = randf_range(4, 8)
 	SOUNDS.change_state(state)
+	$Synchronizer.replication_interval = 1.0 if state == SIT else 0.05 # In the car, he just follows his seat
 	COLLISION.disabled = state in [SIT, GET_OUT, GET_IN]
 	MAP_MARKER.visible = not state in [SIT, GET_IN] # The police car has its own marker
 
@@ -271,7 +273,10 @@ func climb():
 	if multiplayer.is_server() and _time > DOOR_TIME:
 		if state == GET_OUT:
 			_victim = police_car.walker # Null if they stopped for a car
-			change_state.rpc(WALK if _victim == null else RUN)
+			if _victim != null:
+				change_state.rpc(RUN)
+			else:
+				change_state.rpc(LOOK_AROUND if police_car.is_dumped else WALK)
 		elif state == GET_IN:
 			change_state.rpc(SIT)
 
@@ -439,6 +444,7 @@ func hit_by_car(car : RigidBody3D):
 	_hit_by = car
 	add_collision_exception_with(_hit_by)
 	change_state.rpc(KNOCKED_OVER)
+	car.CRASH_SOUNDS.hit_person.rpc()
 	velocity = Vector3(hit_velocity.x, HIT_UP_SPEED * min(hit_velocity.length() / KNOCK_OVER_SPEED, 1.0), hit_velocity.z)
 	rotation = Vector3(deg_to_rad(-89), atan2(-velocity.x, -velocity.z), 0)
 	# The position is at the feet, so move it up and back to get the stomach in front of the car
@@ -559,13 +565,13 @@ func catch_player(player_path : NodePath):
 	_victim.get_caught(self)
 	SOUNDS.GRAB.play()
 
-# Where the player hangs. He holds them around the chest, which is 1.24 meters above their feet.
+# Where the player hangs. He holds them around the upper arms, which are 1.2 meters above their feet.
 # In the kill animation, the chest follows a bone called Victim, all the way into his ribcage
 func get_hold_position() -> Vector3:
 	if state == KILL:
 		return get_bone_position("Victim") + Vector3.DOWN * 1.24 * get_victim_size()
 	var hands = (get_bone_position("Hand_L") + get_bone_position("Hand_R")) / 2
-	var hold_position = hands - global_basis.z * 0.12 + Vector3.DOWN * 1.24
+	var hold_position = hands - global_basis.z * 0.08 + Vector3.DOWN * 1.2
 	hold_position.y = max(hold_position.y, global_position.y) # Not under the ground
 	return hold_position
 

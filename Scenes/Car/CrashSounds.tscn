@@ -1,0 +1,116 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/CrashSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/SmallCrash1.wav" id="SmallCrash1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/SmallCrash2.wav" id="SmallCrash2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/SmallCrash3.wav" id="SmallCrash3"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/BigCrash1.wav" id="BigCrash1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/BigCrash2.wav" id="BigCrash2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/BigCrash3.wav" id="BigCrash3"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartBreaksOff1.wav" id="PartBreaksOff1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartBreaksOff2.wav" id="PartBreaksOff2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/PartBreaksOff3.wav" id="PartBreaksOff3"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/BushBreaks1.wav" id="BushBreaks1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/BushBreaks2.wav" id="BushBreaks2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/BushBreaks3.wav" id="BushBreaks3"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/FenceBreaks1.wav" id="FenceBreaks1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/FenceBreaks2.wav" id="FenceBreaks2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/SignHit1.wav" id="SignHit1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/SignHit2.wav" id="SignHit2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/HitPerson1.wav" id="HitPerson1"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/HitPerson2.wav" id="HitPerson2"]
+[ext_resource type="AudioStream" path="res://Sounds/Crash/HitPerson3.wav" id="HitPerson3"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_SmallCrash"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("SmallCrash1")
+stream_1/stream = ExtResource("SmallCrash2")
+stream_2/stream = ExtResource("SmallCrash3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_BigCrash"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("BigCrash1")
+stream_1/stream = ExtResource("BigCrash2")
+stream_2/stream = ExtResource("BigCrash3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PartBreaksOff"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("PartBreaksOff1")
+stream_1/stream = ExtResource("PartBreaksOff2")
+stream_2/stream = ExtResource("PartBreaksOff3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_BushBreaks"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("BushBreaks1")
+stream_1/stream = ExtResource("BushBreaks2")
+stream_2/stream = ExtResource("BushBreaks3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_FenceBreaks"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("FenceBreaks1")
+stream_1/stream = ExtResource("FenceBreaks2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_SignHit"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("SignHit1")
+stream_1/stream = ExtResource("SignHit2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_HitPerson"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("HitPerson1")
+stream_1/stream = ExtResource("HitPerson2")
+stream_2/stream = ExtResource("HitPerson3")
+
+[node name="CrashSounds" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+script = ExtResource("script")
+
+[node name="SmallCrash" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_SmallCrash")
+unit_size = 3.0
+max_distance = 80.0
+
+[node name="BigCrash" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_BigCrash")
+unit_size = 15.0
+max_db = 0.0
+max_distance = 200.0
+
+[node name="PartBreaksOff" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PartBreaksOff")
+unit_size = 8.0
+max_db = 0.0
+max_distance = 100.0
+
+[node name="BushBreaks" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_BushBreaks")
+unit_size = 5.0
+max_db = 0.0
+max_distance = 80.0
+max_polyphony = 3
+
+[node name="FenceBreaks" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_FenceBreaks")
+unit_size = 8.0
+max_db = 0.0
+max_distance = 100.0
+max_polyphony = 2
+
+[node name="SignHit" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_SignHit")
+unit_size = 8.0
+max_db = 0.0
+max_distance = 100.0
+
+[node name="HitPerson" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_HitPerson")
+unit_size = 8.0
+max_db = 0.0
+max_distance = 100.0

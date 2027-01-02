@@ -24,6 +24,12 @@
 [ext_resource type="AudioStream" path="res://Sounds/Player/Hurt4.wav" id="hurt4"]
 [ext_resource type="AudioStream" path="res://Sounds/Player/OutOfBreath.wav" id="out_of_breath"]
 [ext_resource type="AudioStream" path="res://Sounds/Player/Slide.wav" id="slide"]
+[ext_resource type="AudioStream" path="res://Sounds/Parts/PutOnLoop.wav" id="put_on_loop"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/HandSounds.tscn" id="hand_sounds"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/SkatingSounds.tscn" id="skating_sounds"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/PullLoop.wav" id="pull_loop"]
+[ext_resource type="Script" path="res://Scripts/Player/Muffle.gd" id="muffle"]
+[ext_resource type="PackedScene" path="res://Scenes/Menu/EscapeMenu.tscn" id="escape_menu"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_kp4af"]
 resource_local_to_scene = true
@@ -197,6 +203,15 @@ properties/16/replication_mode = 1
 properties/17/path = NodePath(".:_is_breathless")
 properties/17/spawn = false
 properties/17/replication_mode = 1
+properties/18/path = NodePath(".:_is_putting_on")
+properties/18/spawn = false
+properties/18/replication_mode = 1
+properties/19/path = NodePath("Skating:is_braking")
+properties/19/spawn = false
+properties/19/replication_mode = 1
+properties/20/path = NodePath(".:_pull_timer")
+properties/20/spawn = false
+properties/20/replication_mode = 1
 
 [node name="CharacterBody3D" type="CharacterBody3D" unique_id=716229081 groups=["Player"]]
 collision_layer = 4
@@ -321,6 +336,26 @@ max_distance = 40.0
 stream = ExtResource("slide")
 unit_size = 2.0
 max_distance = 40.0
+
+[node name="PutOnLoop" type="AudioStreamPlayer3D" parent="PlayerSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+stream = ExtResource("put_on_loop")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="PullLoop" type="AudioStreamPlayer3D" parent="PlayerSounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+stream = ExtResource("pull_loop")
+unit_size = 2.0
+max_distance = 40.0
+
+[node name="HandSounds" parent="." instance=ExtResource("hand_sounds")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="SkatingSounds" parent="." instance=ExtResource("skating_sounds")]
+
+[node name="Muffle" type="Node" parent="."]
+script = ExtResource("muffle")
 
 [node name="Synchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_interval = 0.05
@@ -512,6 +547,10 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Respawn"
+
+[node name="EscapeMenu" parent="UserInterface" instance=ExtResource("escape_menu")]
+visible = false
+layout_mode = 1
 
 [connection signal="pressed" from="UserInterface/DeathScreen/Center/Box/RespawnButton" to="." method="_on_respawn_button_pressed"]
 

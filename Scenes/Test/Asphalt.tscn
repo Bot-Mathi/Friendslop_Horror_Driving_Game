@@ -1,18 +1,18 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b8nqvggd7efa3"]
 
-[ext_resource type="Script" path="res://Scripts/Test/FlatMap.gd" id="flat_map"]
-[ext_resource type="Script" path="res://Scripts/Multiplayer/Players.gd" id="players"]
-[ext_resource type="PackedScene" path="res://Scenes/Player/Player.tscn" id="player"]
-[ext_resource type="PackedScene" path="res://Scenes/Car/Car.tscn" id="car"]
-[ext_resource type="PackedScene" path="res://Scenes/Car/Vespa.tscn" id="vespa"]
-[ext_resource type="PackedScene" path="res://Scenes/Car/PoliceCar.tscn" id="police_car"]
-[ext_resource type="Texture2D" path="res://Models/HighPoly/Textures/asphalt_color.png" id="asphalt_picture"]
-[ext_resource type="Texture2D" path="res://Models/HighPoly/Textures/asphalt_normal.png" id="asphalt_bumps"]
-[ext_resource type="PackedScene" path="res://Scenes/Items/Flashlight.tscn" id="flashlight"]
-[ext_resource type="PackedScene" path="res://Scenes/Items/Crowbar.tscn" id="crowbar"]
-[ext_resource type="PackedScene" path="res://Scenes/Items/Frying_Pan.tscn" id="frying_pan"]
+[ext_resource type="Texture2D" uid="uid://b3i7abhvlkjfe" path="res://Models/HighPoly/Textures/asphalt_normal.png" id="asphalt_bumps"]
+[ext_resource type="Texture2D" uid="uid://b7lq2phq6lfxm" path="res://Models/HighPoly/Textures/asphalt_color.png" id="asphalt_picture"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Cables.tscn" id="cables"]
+[ext_resource type="PackedScene" uid="uid://cw735aynu8yq6" path="res://Scenes/Car/Car.tscn" id="car"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Crowbar.tscn" id="crowbar"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Flashlight.tscn" id="flashlight"]
+[ext_resource type="Script" uid="uid://cda10oed3xir0" path="res://Scripts/Test/FlatMap.gd" id="flat_map"]
+[ext_resource type="PackedScene" path="res://Scenes/Items/Frying_Pan.tscn" id="frying_pan"]
+[ext_resource type="PackedScene" uid="uid://cepsfo8qo438x" path="res://Scenes/Player/Player.tscn" id="player"]
+[ext_resource type="Script" uid="uid://cq346ofjhwsqj" path="res://Scripts/Multiplayer/Players.gd" id="players"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/PoliceCar.tscn" id="police_car"]
 [ext_resource type="PackedScene" path="res://Scenes/Items/Rollerblades.tscn" id="rollerblades"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/Vespa.tscn" id="vespa"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.25, 0.47, 0.8, 1)
@@ -43,55 +43,55 @@ size = Vector2(4000, 4000)
 [sub_resource type="BoxShape3D" id="AsphaltShape"]
 size = Vector3(4000, 2, 4000)
 
-[node name="Asphalt" type="Node3D"]
+[node name="Asphalt" type="Node3D" unique_id=1614778467]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1180626378]
 environment = SubResource("Environment")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.8660254, -0.38302222, 0.32139382, 0, 0.64278764, 0.76604444, -0.5, -0.66341395, 0.5566704, 0, 0, 0)
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=246163365]
+transform = Transform3D(0.8660254, -0.38302222, 0.32139382, 0, 0.64278764, 0.76604444, -0.5, -0.66341394, 0.5566704, 0, 0, 0)
 light_color = Color(1, 0.96, 0.88, 1)
 light_energy = 2.5
 shadow_enabled = true
 
-[node name="Map" type="StaticBody3D" parent="." groups=["Road"]]
+[node name="Map" type="StaticBody3D" parent="." unique_id=1678204080 groups=["Road"]]
 script = ExtResource("flat_map")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Map"]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Map" unique_id=1525068299]
 layers = 5
 mesh = SubResource("AsphaltMesh")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Map"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Map" unique_id=1438071307]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
 shape = SubResource("AsphaltShape")
 
-[node name="Car" parent="." instance=ExtResource("car")]
+[node name="Car" parent="." unique_id=981283458 instance=ExtResource("car")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.15, -6)
 
-[node name="Vespa" parent="." instance=ExtResource("vespa")]
+[node name="Vespa" parent="." unique_id=571428055 instance=ExtResource("vespa")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6)
 
-[node name="Police Car" parent="." instance=ExtResource("police_car")]
+[node name="Police Car" parent="." unique_id=867163722 instance=ExtResource("police_car")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.07, -6)
 
-[node name="Flashlight" parent="." instance=ExtResource("flashlight")]
+[node name="Flashlight" parent="." unique_id=1882055581 instance=ExtResource("flashlight")]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -1.2, 0.1, -2.5)
 
-[node name="Crowbar" parent="." instance=ExtResource("crowbar")]
+[node name="Crowbar" parent="." unique_id=441550487 instance=ExtResource("crowbar")]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -0.4, 0.1, -2.5)
 
-[node name="Frying_Pan" parent="." instance=ExtResource("frying_pan")]
+[node name="Frying_Pan" parent="." unique_id=680638196 instance=ExtResource("frying_pan")]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0.4, 0.1, -2.5)
 
-[node name="Loose_Cables" parent="." instance=ExtResource("cables")]
+[node name="Loose_Cables" parent="." unique_id=704976772 instance=ExtResource("cables")]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 1.2, 0.1, -2.5)
 
-[node name="Rollerblades" parent="." instance=ExtResource("rollerblades")]
+[node name="Rollerblades" parent="." unique_id=1090193697 instance=ExtResource("rollerblades")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.2, -2.5)
 
-[node name="Players" type="Node3D" parent="." node_paths=PackedStringArray("map")]
+[node name="Players" type="Node3D" parent="." unique_id=15239117 node_paths=PackedStringArray("map")]
 script = ExtResource("players")
 map = NodePath("../Map")
 player = ExtResource("player")
 
-[node name="WaitingScreen" type="CanvasLayer" parent="Players"]
+[node name="WaitingScreen" type="CanvasLayer" parent="Players" unique_id=1060851842]

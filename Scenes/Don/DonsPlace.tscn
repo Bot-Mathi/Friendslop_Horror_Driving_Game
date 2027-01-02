@@ -8,6 +8,13 @@
 [ext_resource type="Script" path="res://Scripts/Don/Gate.gd" id="gate_script"]
 [ext_resource type="Script" path="res://Scripts/Don/SellPlace.gd" id="sell_place"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Don/Don_Padlock.glb" id="padlock"]
+[ext_resource type="AudioStream" path="res://Sounds/Don/SellCar.wav" id="sell_car"]
+[ext_resource type="AudioStream" path="res://Sounds/Don/GateLocked1.wav" id="gate_locked1"]
+[ext_resource type="AudioStream" path="res://Sounds/Don/GateLocked2.wav" id="gate_locked2"]
+[ext_resource type="AudioStream" path="res://Sounds/Don/GateUnlocks.wav" id="gate_unlocks"]
+[ext_resource type="AudioStream" path="res://Sounds/Don/GateMovesLoop.wav" id="gate_moves"]
+[ext_resource type="AudioStream" path="res://Sounds/Don/GateStops.wav" id="gate_stops"]
+[ext_resource type="AudioStream" path="res://Sounds/Don/CantSell.wav" id="cant_sell"]
 
 [sub_resource type="BoxShape3D" id="GateShape"]
 size = Vector3(4.65, 3.1, 0.14)
@@ -20,6 +27,12 @@ size = Vector3(11, 4, 19)
 
 [sub_resource type="BoxShape3D" id="SellShape"]
 size = Vector3(2.6, 2, 4.5)
+
+[sub_resource type="AudioStreamRandomizer" id="GateLocked"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("gate_locked1")
+stream_1/stream = ExtResource("gate_locked2")
 
 [node name="DonsPlace" type="Node3D"]
 
@@ -61,6 +74,17 @@ shape = SubResource("SellShape")
 
 [node name="Register" parent="SellPlace" groups=["SellRegister"] instance=ExtResource("register")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.35, 1.055, 11.3)
+
+[node name="SellCar" type="AudioStreamPlayer3D" parent="SellPlace"]
+process_mode = 3
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 1.25, 11.3)
+stream = ExtResource("sell_car")
+unit_size = 5.0
+
+[node name="CantSell" type="AudioStreamPlayer3D" parent="SellPlace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 1.25, 11.3)
+stream = ExtResource("cant_sell")
+unit_size = 3.0
 
 [node name="ShopRegister" parent="." instance=ExtResource("register")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -13.4, 1.055, 10.3)
@@ -115,6 +139,26 @@ collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Gate/MonsterWall"]
 shape = SubResource("WallShape")
+
+[node name="Locked" type="AudioStreamPlayer3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+stream = SubResource("GateLocked")
+unit_size = 4.0
+
+[node name="Unlocks" type="AudioStreamPlayer3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+stream = ExtResource("gate_unlocks")
+unit_size = 4.0
+
+[node name="MovesLoop" type="AudioStreamPlayer3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+stream = ExtResource("gate_moves")
+unit_size = 5.0
+
+[node name="Stops" type="AudioStreamPlayer3D" parent="Gate"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+stream = ExtResource("gate_stops")
+unit_size = 5.0
 
 [node name="Lights" type="Node3D" parent="."]
 

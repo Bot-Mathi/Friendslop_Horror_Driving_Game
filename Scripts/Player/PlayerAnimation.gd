@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 
 	var on_foot = not PLAYER.driving and not PLAYER.is_down and PLAYER.caught_by == null and not PLAYER.is_tazed
 	var only_hands = on_foot and is_multiplayer_authority()
-	HANDS.visible = only_hands or (PLAYER.is_dragged and is_multiplayer_authority()) # You can still use your flashlight
+	HANDS.visible = only_hands or is_lighting() # You can still use your flashlight
 	BELT.visible = not only_hands
 	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only_hands else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	BODY.position.y = PLAYER.SKATING.HEIGHT if on_foot and PLAYER.SKATING.rollerblades != null else 0.0
@@ -75,7 +75,8 @@ func _process(delta: float) -> void:
 			lie_down()
 		elif PLAYER.is_dragged:
 			BODY.rotation = Vector3.ZERO
-			BODY_ANIMATION.play("Idle", BLEND_TIME)
+			# There isn't much room in the car door, so you only wiggle a little until you are out
+			BODY_ANIMATION.play("Dragged" if PLAYER.caught_by._door == null else "policeman_caught", BLEND_TIME)
 			HANDS_ANIMATION.play("Idle", BLEND_TIME)
 		elif PLAYER.caught_by != null:
 			BODY.rotation = Vector3.ZERO
@@ -135,9 +136,18 @@ func lie_down():
 		BODY_ANIMATION.play("StandUp", BLEND_TIME)
 		BODY_ANIMATION.seek((1 - PLAYER._lying) * PLAYER.STAND_UP_TIME)
 	elif PLAYER._has_landed:
-		BODY_ANIMATION.play("Lie", BLEND_TIME)
-	else:
+		play_both("Land", "Lie", 0.05)
+	elif BODY_ANIMATION.assigned_animation in ["Dragged", "policeman_caught"]: # You just fall when a monster lets go of you
 		BODY_ANIMATION.play("Fly", BLEND_TIME)
+	else:
+		play_both("Thrown", "Fly", 0.0)
+
+# Plays the first animation once, and then the next one until something else happens
+func play_both(first : String, next : String, blend_time : float):
+	if not BODY_ANIMATION.assigned_animation in [first, next]:
+		BODY_ANIMATION.play(first, blend_time)
+	elif not BODY_ANIMATION.is_playing():
+		BODY_ANIMATION.play(next)
 
 func sit():
 	# Let the crash finish before the hands go back to the wheel
@@ -220,6 +230,8 @@ func carry_part(skeleton : Skeleton3D):
 	var pose = BODY_ANIMATION.get_animation("Drive")
 	if PLAYER.carried.is_small and PLAYER.cables == null:
 		pose = HOLD_THING
+	if is_lighting() and skeleton == SKELETON: # You already see your hands, so the arms on your body stay along the sides
+		pose = BODY_ANIMATION.get_animation("policeman_caught")
 	var raised = PLAYER.carried.raised # 0 is down at your side, 1 is in front of you
 	var first_arm = skeleton.find_bone("Shoulder_L")
 	var first_leg = skeleton.find_bone("Thigh_L") # All the bones in between are arms and fingers
@@ -240,6 +252,10 @@ func reach_for_vehicle(skeleton : Skeleton3D):
 		var turn = Quaternion(pose.basis.y.normalized(), pose.origin.direction_to(hand))
 		var parent = skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone))
 		skeleton.set_bone_pose_rotation(bone, (parent.basis.inverse() * Basis(turn) * pose.basis).get_rotation_quaternion())
+
+# The Thin One drags you, and you hold your flashlight in front of the camera
+func is_lighting() -> bool:
+	return PLAYER.is_dragged and PLAYER.carried != null and is_multiplayer_authority()
 
 # The way the player is looking, compared to the body
 func get_head_turn() -> Vector3:
@@ -266,9 +282,10 @@ func crash():
 		animation = "Vespa/CrashDriver" if PLAYER.is_driver else "Vespa/CrashPassenger"
 	BODY_ANIMATION.play(animation, 0.05)
 
-# When the replay films you (Replay.gd), you can see your own head and not the hands in front of your camera
+# When the replay films you (Replay.gd), you can see your own head and belt, and not the hands in front of your camera
 func show_whole_body():
 	PLAYER.get_node("UserInterface").hide()
 	PLAYER.CAMERA_POSITION.hide()
+	BELT.show()
 	BODY_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	HEAD_MODEL.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

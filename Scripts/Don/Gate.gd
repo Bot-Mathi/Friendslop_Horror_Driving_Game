@@ -18,17 +18,34 @@ var is_locked : bool = true
 var _opened : float = 0.0 # How many meters it is open
 
 @onready var CLOSED_X = left.position.x # The right half is just as far to the other side
+@onready var LOCKED = $Locked # Picks a random one of two
+@onready var UNLOCKS = $Unlocks
+@onready var MOVES_LOOP = $MovesLoop
+@onready var STOPS = $Stops
 
 func _physics_process(delta: float) -> void:
 	var goal = open_distance if not is_locked and is_player_close() else 0.0
+	var old_opened = _opened
 	_opened = move_toward(_opened, goal, speed * delta)
 	left.position.x = CLOSED_X + _opened
 	right.position.x = -CLOSED_X - _opened
+
+	var is_moving = _opened != old_opened
+	if MOVES_LOOP.playing and not is_moving: # It is all the way open or closed
+		STOPS.play()
+	if MOVES_LOOP.playing != is_moving:
+		MOVES_LOOP.playing = is_moving
 
 # It stays unlocked for the rest of the game
 func unlock():
 	is_locked = false
 	padlock.hide()
+	UNLOCKS.play()
+
+# Someone tried to open it without the key
+@rpc("call_local")
+func rattle():
+	LOCKED.play()
 
 func is_player_close() -> bool:
 	for body in area.get_overlapping_bodies():

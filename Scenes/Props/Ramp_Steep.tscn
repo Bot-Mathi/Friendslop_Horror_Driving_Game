@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Props/Ramp_Steep.glb" id="model"]
+
+[sub_resource type="ConvexPolygonShape3D" id="StartShape"]
+points = PackedVector3Array(-2.25, -0.05, 0.2, 2.25, -0.05, 0.2, -2.25, -0.8, 0.2, 2.25, -0.8, 0.2, -2.25, 0.35, -1.8, 2.25, 0.35, -1.8, -2.25, -0.8, -1.8, 2.25, -0.8, -1.8)
+
+[sub_resource type="ConvexPolygonShape3D" id="EndShape"]
+points = PackedVector3Array(-2.25, 0.35, -1.8, 2.25, 0.35, -1.8, -2.25, -0.8, -1.8, 2.25, -0.8, -1.8, -2.25, 2.45, -7, 2.25, 2.45, -7, -2.25, -0.8, -7, 2.25, -0.8, -7)
+
+[node name="Ramp_Steep" type="StaticBody3D" groups=["Road"]]
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="StartShape" type="CollisionShape3D" parent="."]
+shape = SubResource("StartShape")
+
+[node name="EndShape" type="CollisionShape3D" parent="."]
+shape = SubResource("EndShape")

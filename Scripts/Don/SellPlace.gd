@@ -9,6 +9,9 @@ const GAME_COMPLETE = preload("res://Scenes/Menu/GameComplete.tscn")
 
 var is_sold : bool = false
 
+@onready var CANT_SELL = $CantSell
+@onready var SELL_CAR = $SellCar # It also plays while the game stands still, because its process mode is Always
+
 # The car you can sell. It is null if there is none here
 func get_car() -> RigidBody3D:
 	for body in get_overlapping_bodies():
@@ -22,10 +25,19 @@ func get_text() -> String:
 # Only the host answers this, so it is only sold once
 @rpc("any_peer", "call_local")
 func ask_to_sell():
-	if not is_sold and get_car() != null:
+	if is_sold:
+		return
+	if get_car() != null:
 		sell.rpc()
+	else:
+		cant_sell.rpc()
+
+@rpc("call_local")
+func cant_sell():
+	CANT_SELL.play()
 
 @rpc("call_local")
 func sell():
 	is_sold = true
+	SELL_CAR.play()
 	add_child(GAME_COMPLETE.instantiate())

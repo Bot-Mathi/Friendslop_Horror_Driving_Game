@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Scripts/Car/Part.gd" id="part"]
+[ext_resource type="PackedScene" path="res://Scenes/Car/LandSounds.tscn" id="land_sounds"]
 
 [sub_resource type="BoxShape3D" id="Box"]
 resource_local_to_scene = true
@@ -17,5 +18,7 @@ shape = SubResource("Box")
 [node name="Grip" type="Marker3D" parent="."]
 
 [node name="Hang" type="Marker3D" parent="."]
+
+[node name="LandSounds" parent="." instance=ExtResource("land_sounds")]
 
 [connection signal="sleeping_state_changed" from="." to="." method="_on_sleeping_state_changed"]

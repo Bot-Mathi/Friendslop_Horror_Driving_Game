@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Monsters/ThinOneSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/CloseLoop.wav" id="CloseLoop"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Attack.wav" id="Attack"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Afraid.wav" id="Afraid"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Reach.wav" id="Reach"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Grab.wav" id="Grab"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/DragLoop.wav" id="DragLoop"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Flee.wav" id="Flee"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Step1.wav" id="Step1"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Step2.wav" id="Step2"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Step3.wav" id="Step3"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Step4.wav" id="Step4"]
+[ext_resource type="AudioStream" path="res://Sounds/ThinOne/Step5.wav" id="Step5"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_Steps"]
+random_pitch = 1.08
+streams_count = 5
+stream_0/stream = ExtResource("Step1")
+stream_1/stream = ExtResource("Step2")
+stream_2/stream = ExtResource("Step3")
+stream_3/stream = ExtResource("Step4")
+stream_4/stream = ExtResource("Step5")
+
+[node name="ThinOneSounds" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Footsteps" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_Steps")
+unit_size = 6.0
+max_db = 0.0
+max_distance = 60.0
+max_polyphony = 5
+
+[node name="CloseLoop" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+stream = ExtResource("CloseLoop")
+volume_db = -80.0
+unit_size = 3.0
+max_distance = 20.0
+
+[node name="Attack" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+stream = ExtResource("Attack")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="Afraid" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+stream = ExtResource("Afraid")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="Reach" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+stream = ExtResource("Reach")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="Grab" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+stream = ExtResource("Grab")
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="DragLoop" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+stream = ExtResource("DragLoop")
+volume_db = -80.0
+unit_size = 4.0
+max_distance = 60.0
+
+[node name="Flee" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+stream = ExtResource("Flee")
+unit_size = 4.0
+max_distance = 60.0

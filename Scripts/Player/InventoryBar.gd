@@ -14,8 +14,11 @@ const TRUNK_DISTANCE = 3.0 # How many meters from the trunk you can be, and stil
 
 var _timer : float = 0.0 # Seconds left
 var _raised : float = 0.0 # 0 is below the screen, and 1 is all the way up
+var _was_up : bool = false
 
 @onready var PLAYER = owner # The player scene this bar is inside
+@onready var PAPER_UP = $PaperUp # Only you can hear it
+@onready var PAPER_DOWN = $PaperDown
 @onready var PAPERS = $Papers
 @onready var BELT_BOXES = $Papers/Belt/Boxes
 @onready var TRUNK = $Papers/Trunk
@@ -37,7 +40,12 @@ func _process(delta: float) -> void:
 	_timer -= delta
 	if PLAYER.get_storage() != null and PLAYER.get_storage().is_open: # It stays while you look into the trunk
 		pop_up()
-	_raised = move_toward(_raised, 1.0 if _timer > 0 and not PLAYER.is_dead else 0.0, delta / SLIDE_TIME)
+	var is_up = _timer > 0 and not PLAYER.is_dead
+	if is_up != _was_up:
+		var sound = PAPER_UP if is_up else PAPER_DOWN
+		sound.play()
+	_was_up = is_up
+	_raised = move_toward(_raised, 1.0 if is_up else 0.0, delta / SLIDE_TIME)
 	visible = _raised > 0
 	PAPERS.position.y = size.y * (1 - _raised)
 	if visible:

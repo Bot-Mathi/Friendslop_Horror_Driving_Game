@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Monsters/CarMoths.gd" id="script"]
+[ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Moth.glb" id="moth"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/MothCloud.tscn" id="cloud"]
+[ext_resource type="PackedScene" path="res://Scenes/Monsters/MothBurst.tscn" id="burst"]
+[ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
+[ext_resource type="AudioStream" path="res://Sounds/Moths/FlutterLoop.wav" id="flutter"]
+[ext_resource type="AudioStream" path="res://Sounds/Moths/Attach1.wav" id="attach1"]
+[ext_resource type="AudioStream" path="res://Sounds/Moths/Attach2.wav" id="attach2"]
+[ext_resource type="AudioStream" path="res://Sounds/Moths/Leave1.wav" id="leave1"]
+[ext_resource type="AudioStream" path="res://Sounds/Moths/Leave2.wav" id="leave2"]
+
+[sub_resource type="AudioStreamRandomizer" id="Attaches"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("attach1")
+stream_1/stream = ExtResource("attach2")
+
+[sub_resource type="AudioStreamRandomizer" id="Leaves"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("leave1")
+stream_1/stream = ExtResource("leave2")
+
+[node name="CarMoths" type="Node3D"]
+script = ExtResource("script")
+moth = ExtResource("moth")
+
+[node name="Swarm" type="Node3D" parent="."]
+visible = false
+
+[node name="Cloud" parent="Swarm" instance=ExtResource("cloud")]
+
+[node name="Burst" parent="." instance=ExtResource("burst")]
+
+[node name="Leave" type="AudioStreamPlayer3D" parent="Burst"]
+stream = SubResource("Leaves")
+unit_size = 4.0
+max_distance = 40.0
+
+[node name="Flutter" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("flutter")
+unit_size = 3.0
+max_distance = 15.0
+
+[node name="Attach" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Attaches")
+unit_size = 4.0
+max_distance = 40.0
+
+[node name="MapMarker" parent="." instance=ExtResource("map_marker")]
+visible = false
+is_enemy = true
+text = "2: On the headlights"

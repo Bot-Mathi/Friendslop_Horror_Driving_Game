@@ -11,3 +11,4 @@ func knock_over(car : RigidBody3D):
 	add_collision_exception_with(car)
 	linear_velocity = car.linear_velocity * 0.7 + Vector3.UP * 3
 	angular_velocity = Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
+	car.CRASH_SOUNDS.SIGN_HIT.play()

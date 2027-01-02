@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/GasStation/CashRegister.tscn" id="CashRegister"]
 [ext_resource type="PackedScene" path="res://Scenes/GasStation/Door_Wood.tscn" id="Door_Wood"]
 [ext_resource type="PackedScene" path="res://Scenes/GasStation/GasPump.tscn" id="GasPump"]
+[ext_resource type="PackedScene" path="res://Scenes/GasStation/GasStationSound.tscn" id="GasStationSound"]
 
 [sub_resource type="StandardMaterial3D" id="GlowingGlass"]
 albedo_color = Color(1, 0.62, 0.3, 1)
@@ -51,6 +52,9 @@ distance_fade_enabled = true
 distance_fade_begin = 70.0
 distance_fade_length = 30.0
 omni_range = 7.0
+
+[node name="GasStationSound" parent="." instance=ExtResource("GasStationSound")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 2, 5.5)
 
 [node name="PartSpots" type="Node3D" parent="."]
 

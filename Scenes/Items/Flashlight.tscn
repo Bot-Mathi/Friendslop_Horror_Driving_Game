@@ -3,9 +3,17 @@
 [ext_resource type="PackedScene" path="res://Scenes/Car/Part.tscn" id="part"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Tools/Flashlight.glb" id="model"]
 [ext_resource type="Script" path="res://Scripts/Items/Flashlight.gd" id="flashlight"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/FlashlightFlicker1.wav" id="flicker1"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/FlashlightFlicker2.wav" id="flicker2"]
 
 [sub_resource type="BoxShape3D" id="Box"]
 size = Vector3(0.1, 0.24, 0.1)
+
+[sub_resource type="AudioStreamRandomizer" id="Flickers"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("flicker1")
+stream_1/stream = ExtResource("flicker2")
 
 [node name="Flashlight" instance=ExtResource("part")]
 script = ExtResource("flashlight")
@@ -32,3 +40,9 @@ shadow_enabled = true
 spot_range = 28.0
 spot_angle = 32.0
 spot_angle_attenuation = 1.6
+
+[node name="Flicker" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Flickers")
+volume_db = -4.0
+unit_size = 2.0
+max_distance = 25.0

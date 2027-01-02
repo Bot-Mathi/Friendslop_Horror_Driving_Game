@@ -6,6 +6,7 @@ extends Area3D
 
 @export var models : Array[PackedScene] # Each bush picks a random one
 @export var view_distance : float = 150.0 # The map sets this to the same as the trees
+@export var is_fence : bool = false # A fence sounds different when it breaks
 
 @export_group("Breaking")
 @export var slow_down : float = 0.05 # How much speed the car loses. 0 is nothing, 1 is a full stop
@@ -24,6 +25,10 @@ func hit_by_car(car : RigidBody3D):
 	for i in branch_amount:
 		throw_branch(car)
 	car.linear_velocity *= 1.0 - slow_down
+	if is_fence:
+		car.CRASH_SOUNDS.FENCE_BREAKS.play()
+	else:
+		car.CRASH_SOUNDS.BUSH_BREAKS.play()
 	queue_free()
 
 func throw_branch(car : RigidBody3D):

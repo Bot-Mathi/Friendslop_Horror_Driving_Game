@@ -1,0 +1,110 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Monsters/BatSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/SleepLoop.wav" id="SleepLoop"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/Twitch.wav" id="Twitch"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/OneEye.wav" id="OneEye"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/TwoEyes.wav" id="TwoEyes"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/Teeth.wav" id="Teeth"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/WakeUp.wav" id="WakeUp"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/Wing1.wav" id="Wing1"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/Wing2.wav" id="Wing2"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/Wing3.wav" id="Wing3"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/Swoop.wav" id="Swoop"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/ClawSwing1.wav" id="ClawSwing1"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/ClawSwing2.wav" id="ClawSwing2"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/ClawSwing3.wav" id="ClawSwing3"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/ClawHit1.wav" id="ClawHit1"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/ClawHit2.wav" id="ClawHit2"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/ClawHit3.wav" id="ClawHit3"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/TakesVehicle1.wav" id="TakesVehicle1"]
+[ext_resource type="AudioStream" path="res://Sounds/Bat/TakesVehicle2.wav" id="TakesVehicle2"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_Wing"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("Wing1")
+stream_1/stream = ExtResource("Wing2")
+stream_2/stream = ExtResource("Wing3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_ClawSwing"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("ClawSwing1")
+stream_1/stream = ExtResource("ClawSwing2")
+stream_2/stream = ExtResource("ClawSwing3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_ClawHit"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("ClawHit1")
+stream_1/stream = ExtResource("ClawHit2")
+stream_2/stream = ExtResource("ClawHit3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_TakesVehicle"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("TakesVehicle1")
+stream_1/stream = ExtResource("TakesVehicle2")
+
+[node name="BatSounds" type="Node3D"]
+script = ExtResource("script")
+
+[node name="SleepLoop" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("SleepLoop")
+volume_db = -80.0
+unit_size = 4.0
+max_distance = 35.0
+
+[node name="Stirs" type="Node3D" parent="."]
+
+[node name="Twitch" type="AudioStreamPlayer3D" parent="Stirs"]
+stream = ExtResource("Twitch")
+unit_size = 6.0
+max_distance = 60.0
+
+[node name="OneEye" type="AudioStreamPlayer3D" parent="Stirs"]
+stream = ExtResource("OneEye")
+unit_size = 6.0
+max_distance = 60.0
+
+[node name="TwoEyes" type="AudioStreamPlayer3D" parent="Stirs"]
+stream = ExtResource("TwoEyes")
+unit_size = 6.0
+max_distance = 60.0
+
+[node name="Teeth" type="AudioStreamPlayer3D" parent="Stirs"]
+stream = ExtResource("Teeth")
+unit_size = 6.0
+max_distance = 60.0
+
+[node name="WakeUp" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("WakeUp")
+unit_size = 25.0
+max_distance = 200.0
+
+[node name="Wings" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_Wing")
+unit_size = 10.0
+max_distance = 100.0
+max_polyphony = 2
+
+[node name="Swoop" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("Swoop")
+unit_size = 10.0
+max_distance = 100.0
+
+[node name="ClawSwing" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_ClawSwing")
+unit_size = 5.0
+max_distance = 40.0
+
+[node name="ClawHit" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_ClawHit")
+unit_size = 5.0
+max_distance = 60.0
+
+[node name="TakeVehicle" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_TakesVehicle")
+unit_size = 10.0
+max_distance = 100.0

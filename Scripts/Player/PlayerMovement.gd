@@ -27,19 +27,20 @@ const MAX_JUMP_OUT_SPEED = 15.0 # So you don't slide too far away when you jump 
 const SLIDE_BRAKE = 12.0 # How fast you stop sliding on the ground
 const LONG_FALL = 30.0 # When you are this many meters away from where you fell out, you stop much faster
 const LIE_TIME = 1.5 # Seconds you lie still before you start to stand up
-const STAND_UP_TIME = 2.0
+const STAND_UP_TIME = 2.6 # How long the "StandUp" animation is
 
 const MAX_LOOK_BACK = 130.0 # How many degrees you can look to each side in a vehicle
 
 const DOOR_TIME = 1.0 # Seconds you hold E to get in or out of the car
 const DOOR_OPENS = 0.3 # How much of that time goes by before the door opens
 const MAX_DOOR_DISTANCE = 5.0
-const SAFE_EXIT_SPEED = 5.5 # Get out faster than this (20 km/h), and you fall
+const SAFE_EXIT_SPEED = 6.9 # Get out faster than this (25 km/h), and you fall
 
 const MAX_HEALTH = 100.0
 const CRASH_DAMAGE = 0.5 # HP you lose for each km/h when the car crashes
 const JUMP_OUT_DAMAGE = 0.33 # The same, but when you jump out of a moving car
-const HIT_UP_SPEED = 4.0 # How fast you fly up when a car drives into you
+const FALL_DAMAGE = 2.5 # HP you lose for each meter you fall when you jump out while the bat carries the car
+const HIT_UP_SPEED = 5.0 # How fast you fly up when a car drives into you
 
 const TAZED_TIME = 8.0 # Seconds you are paralyzed. It is also how long the "Tazed" animation is
 const KNEEL_DEPTH = 0.4 # How far down your head goes when you fall to your knees
@@ -83,6 +84,7 @@ var carried : RigidBody3D # The car part or the tool in your hands
 var belt = [null, null, null] # The small things you have. The one in your hand keeps its place, so you can put it back
 var _place : Node3D # The empty place on the car you look at, where the part fits
 var _place_timer : float = 0.0 # Seconds you have held E to put the part on
+var _is_putting_on : bool = false # Your friends also get this, so they can hear you work
 
 var cables : Node3D # The cables in your hands, from the battery in a car (Cables.gd)
 
@@ -92,7 +94,7 @@ var _lie_timer : float = 0.0
 var _fly_yaw : float = 0.0 # The way the body points while you are down
 var _fall_start : Vector3 # Where you fell out of the car
 var _has_landed : bool = false # You hit the ground after you fell out
-var _hit_by : RigidBody3D # The car that knocked you over. It drives over you while you are down
+var _hit_by : RigidBody3D # The car that knocked you over, or that you jumped out of in the air. It goes through you while you are down
 
 var _tazed_timer : float = 0.0 # Seconds left until you can move again
 var _kneel_depth : float = 0.0 # How far down your head is right now
@@ -103,7 +105,7 @@ var is_dragged : bool: # Through the forest. Only light saves you, so you can st
 	get: return caught_by != null and caught_by.is_in_group("ThinOne")
 
 var doll : RigidBody3D # The doll on your face (Doll.gd)
-var _pull_timer : float = 0.0 # Seconds you have pulled in a doll
+var _pull_timer : float = 0.0 # Seconds you have pulled in a doll. Your friends also get this, so they can hear it
 
 var network_position : Vector3 # Where this player is on their own computer. The Synchronizer node sends it to everyone
 
@@ -115,6 +117,7 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var ANIMATION_PLAYER = $AnimationPlayer
 @onready var PLAYER_ANIMATION = $PlayerAnimation
 @onready var PLAYER_SOUNDS = $PlayerSounds
+@onready var HAND_SOUNDS = $HandSounds
 @onready var BODY = $Body
 @onready var SKATING = $Skating # The rollerblades
 @onready var CROUCH_SHAPECAST = $ShapeCast3D
@@ -130,6 +133,7 @@ var network_position : Vector3 # Where this player is on their own computer. The
 @onready var STAMINA_METER = $UserInterface/StaminaMeter
 @onready var HEALTH_TEXT = $UserInterface/HealthText
 @onready var DEATH_SCREEN = $UserInterface/DeathScreen
+@onready var ESCAPE_MENU = $UserInterface/EscapeMenu
 @onready var MAP = $"../../Map"
 @onready var START_PLACE = global_transform # You respawn here
 
@@ -176,7 +180,7 @@ func follow_network(delta : float):
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
-		get_tree().quit()
+		open_or_close_menu()
 
 	# First, so you can also take your flashlight and turn it on while the Thin One drags you
 	for slot in belt.size():
@@ -206,7 +210,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("drop") and carried != null:
 		drop_part.rpc()
 
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and SKATING.can_hold_on():
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and SKATING.can_hold_on() and not ESCAPE_MENU.visible:
 		SKATING.grab_vehicle()
 
 	if event.is_action_pressed("interact") and _place == null: # Otherwise you are putting a part on
@@ -230,8 +234,20 @@ func _input(event: InputEvent) -> void:
 			get_sell_place().ask_to_sell.rpc_id(1)
 		elif get_storage() != null:
 			use_storage()
+		elif get_hood_car() != null:
+			var hood_car = get_hood_car()
+			hood_car.turn_switch.rpc("Open hood", not hood_car.switches["Open hood"])
 		elif SKATING.can_put_on():
 			SKATING.ask_to_put_on.rpc_id(1)
+
+func open_or_close_menu():
+	if ESCAPE_MENU.visible:
+		ESCAPE_MENU.hide()
+		if not DEATH_SCREEN.visible: # You need the mouse there
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	else:
+		ESCAPE_MENU.open()
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 # Getting in and out takes a second. It stops if you let go of E, or if the car drives away from you
 func hold_door(delta : float):
@@ -347,11 +363,17 @@ func get_out_of_car():
 
 	# You keep the speed of the car
 	velocity = car.linear_velocity
-	if velocity.length() > SAFE_EXIT_SPEED:
-		take_damage(velocity.length() * 3.6 * JUMP_OUT_DAMAGE)
+	if velocity.length() > SAFE_EXIT_SPEED or car.carried_by != null:
+		if car.carried_by == null: # With the bat, only the fall hurts
+			take_damage(velocity.length() * 3.6 * JUMP_OUT_DAMAGE)
 		fall_down(velocity.limit_length(MAX_JUMP_OUT_SPEED))
 		# The position is at the feet, so move it up and back to get the stomach next to the door
 		global_position += Vector3.UP - velocity.normalized()
+	if car.carried_by != null: # The bat flies high, so it is a long way down
+		var ground = MAP.get_ground_point(Vector2(global_position.x, global_position.z))
+		take_damage((global_position.y - ground.y) * FALL_DAMAGE)
+		_hit_by = car # So it doesn't push you around in the air
+		add_collision_exception_with(_hit_by)
 	network_position = global_position
 
 func leave_car():
@@ -412,12 +434,14 @@ func put_on_part(delta : float):
 		_place_timer = 0.0
 		RETICAL.fill = 0
 
+	_is_putting_on = false
 	if _place == null:
 		return
 	var time = _place.owner.PARTS.PARTS[carried.type].time
 	if not Input.is_action_pressed("interact"):
 		_place_timer = 0.0
 	elif _place_timer < time:
+		_is_putting_on = true
 		_place_timer = min(_place_timer + delta, time)
 		if _place_timer == time:
 			ask_to_put_on.rpc_id(1, _place.get_path())
@@ -562,6 +586,25 @@ func store(storage_path : NodePath, place : Transform3D):
 	lose_carried()
 	INVENTORY_BAR.pop_up()
 
+# ---- The hood ----
+
+# The vehicle with the hood you look at. It is null if you can't reach the hood, or if it fell off.
+# The car's big collision box is around the hood, so the raycast can't hit it. Instead we look for the box around its model
+func get_hood_car() -> RigidBody3D:
+	var vehicle = get_vehicle()
+	if vehicle == null or not can_use_hands() or get_doll() != null or not vehicle.PARTS.has_part("Hood"):
+		return null
+	var hood = vehicle.HOOD.get_child(0) # The model turns when it opens, so you can also look at the open hood
+	var eyes = hood.to_local(CAMERA.global_position)
+	var end = hood.to_local(RAYCAST_VISION.to_global(RAYCAST_VISION.target_position))
+	var point = hood.get_aabb().intersects_segment(eyes, end)
+	if point == null:
+		return null
+
+	# On the Vespa the hood sits right outside the seats, so the closest one counts
+	var is_behind_seat = eyes.distance_to(point) > eyes.distance_to(hood.to_local(RAYCAST_VISION.get_collision_point()))
+	return null if RAYCAST_VISION.get_collider().is_in_group("Chair") and is_behind_seat else vehicle
+
 # ---- The doll ----
 
 # The doll you look at, while she holds on to a car or a friend's face. In a car you can only reach a face.
@@ -621,8 +664,13 @@ func get_key() -> RigidBody3D:
 # Only the host answers this
 @rpc("any_peer", "call_local")
 func ask_to_unlock(gate_path : NodePath):
-	if get_node(gate_path).is_locked and get_key() != null:
+	var gate = get_node(gate_path)
+	if not gate.is_locked:
+		return
+	if get_key() != null:
 		unlock.rpc(gate_path)
+	else:
+		gate.rattle.rpc()
 
 # It is unlocked for everyone, so nobody needs the key anymore
 @rpc("any_peer", "call_local")
@@ -775,6 +823,7 @@ func hit_by_car(new_car : RigidBody3D):
 	add_collision_exception_with(_hit_by)
 	get_knocked_over(hit_velocity, hit_velocity.length())
 	velocity.y = HIT_UP_SPEED
+	new_car.CRASH_SOUNDS.hit_person.rpc()
 
 # A car hit you, or you hit something on the rollerblades. The crash speed decides how much it hurts
 func get_knocked_over(new_velocity : Vector3, crash_speed : float):
@@ -803,16 +852,16 @@ func fall_down(car_velocity : Vector3):
 
 func lie_down(delta : float):
 	velocity += get_gravity() * delta * 1.4
-	if is_on_floor():
+	var old_velocity = velocity
+	move_and_slide()
+	if is_on_wall() and get_wall_normal() != Vector3.ZERO: # Sometimes Godot doesn't know which way the wall points
+		bounce(old_velocity)
+	if is_on_floor(): # After the move, because before it Godot still remembers the floor you stood on when you were hit
 		_has_landed = true
 		var brake = SLIDE_BRAKE
 		if global_position.distance_to(_fall_start) > LONG_FALL:
 			brake *= 4
 		velocity = velocity.move_toward(Vector3(0, velocity.y, 0), brake * delta)
-	var old_velocity = velocity
-	move_and_slide()
-	if is_on_wall() and get_wall_normal() != Vector3.ZERO: # Sometimes Godot doesn't know which way the wall points
-		bounce(old_velocity)
 
 	# Lie still for a while, and then slowly stand up
 	if velocity.length() < 0.5 and not is_dead:
@@ -893,16 +942,19 @@ func hang(delta : float):
 # He holds your feet, and your head slides along the ground behind them
 func be_dragged(delta : float):
 	var feet = caught_by.get_hand_position()
-	var head = feet - caught_by.global_basis.z * 1.5
-	head.y = MAP.get_ground_point(Vector2(head.x, head.z)).y + 0.25
-	var up_body = feet.direction_to(head)
+	var up_body = feet.direction_to(caught_by.get_head_position())
 
 	global_position = global_position.lerp(feet, 12 * delta)
 	global_basis = Basis.looking_at(Vector3.UP.slide(up_body), up_body) # You lie on your back
 
+	# You can't look further down than this, because then you see that your head is gone.
+	# On the way up a hill you hang steeper, so there you have to look further up
+	var lowest_pitch = max(deg_to_rad(18) + asin(-up_body.y) * 1.45, deg_to_rad(30))
 	if caught_by.is_grabbing(): # First you only see him. When he drags you, you can look around
 		_relative_yaw = lerp_angle(_relative_yaw, caught_by.rotation.y + PI, 12 * delta)
-		_relative_pitch = lerp_angle(_relative_pitch, deg_to_rad(40), 12 * delta)
+		_relative_pitch = lerp_angle(_relative_pitch, lowest_pitch, 12 * delta)
+	else:
+		_relative_pitch = max(_relative_pitch, lowest_pitch)
 	CAMERA_POSITION.global_rotation = Vector3(_relative_pitch, _relative_yaw, 0)
 	CAMERA.rotation.x = 0
 	CAMERA.position = CAMERA_POSITION.global_basis.inverse() * Vector3.UP * 0.2 # You lift your head a bit, so you see your body
@@ -934,7 +986,7 @@ func get_body() -> CollisionObject3D:
 func can_interact() -> bool:
 	if is_down or is_tazed or caught_by != null or is_reading or get_body() == null:
 		return false
-	if has_big_part() or is_storage_closest() or get_doll() != null:
+	if has_big_part() or is_storage_closest() or get_hood_car() != null or get_doll() != null:
 		return false
 
 	var body = get_body()
@@ -1157,6 +1209,10 @@ func update_use_text():
 		return
 	if not can_interact() and get_storage() != null:
 		INTERACT_TEXT.text = get_storage_text()
+		return
+	var hood_car = get_hood_car()
+	if hood_car != null:
+		INTERACT_TEXT.text = "PRESS (E) TO CLOSE HOOD" if hood_car.switches["Open hood"] else "PRESS (E) TO OPEN HOOD"
 		return
 	if has_big_part() or cables != null:
 		INTERACT_TEXT.text = "PRESS (G) TO DROP"

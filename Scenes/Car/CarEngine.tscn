@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/EngineLoops.gd" id="engine_loops"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/CarEngineIdleSoft.wav" id="idle_soft"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/CarEngineIdleHard.wav" id="idle_hard"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/CarEngineMiddleSoft.wav" id="middle_soft"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/CarEngineMiddleHard.wav" id="middle_hard"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/CarEngineFastSoft.wav" id="fast_soft"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/CarEngineFastHard.wav" id="fast_hard"]
+
+[node name="CarEngine" type="Node3D"]
+script = ExtResource("engine_loops")
+
+[node name="IdleSoft" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("idle_soft")
+
+[node name="IdleHard" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("idle_hard")
+
+[node name="MiddleSoft" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("middle_soft")
+
+[node name="MiddleHard" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("middle_hard")
+
+[node name="FastSoft" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("fast_soft")
+
+[node name="FastHard" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("fast_hard")

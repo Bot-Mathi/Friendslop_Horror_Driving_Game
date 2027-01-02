@@ -20,6 +20,8 @@ var _old_health : float = 100.0
 @onready var HURT = $Hurt # Picks a random one of four
 @onready var OUT_OF_BREATH = $OutOfBreath
 @onready var SLIDE = $Slide
+@onready var PUT_ON_LOOP = $PutOnLoop # While you hold E to put a part on a car
+@onready var PULL_LOOP = $PullLoop # While you hold E to pull the doll off
 
 func _physics_process(_delta: float) -> void:
 	# One step each time the head bobs. On the rollerblades _walk_distance stands still
@@ -39,6 +41,8 @@ func _physics_process(_delta: float) -> void:
 	_old_health = PLAYER.health
 
 	play_loop(OUT_OF_BREATH, PLAYER._is_breathless and not PLAYER.is_dead)
+	play_loop(PUT_ON_LOOP, PLAYER._is_putting_on)
+	play_loop(PULL_LOOP, PLAYER._pull_timer > 0)
 
 	var slide_speed = PLAYER.velocity.length()
 	var is_sliding = PLAYER.is_down and PLAYER._has_landed and slide_speed > SLIDE_SPEED

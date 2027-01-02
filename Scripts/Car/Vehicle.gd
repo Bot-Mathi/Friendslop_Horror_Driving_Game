@@ -10,16 +10,17 @@ const WIPER_TIME = 1.2 # Seconds it takes to go up and down again
 const HOOD_ANGLE = 60.0 # How many degrees the hood opens
 const HOOD_SPEED = 120.0 # Degrees per second
 
-# The switches in the book (Book.gd), and the parts they need. A switch is dead when one of its parts is gone
+# The switches in the book (Book.gd), and the parts they need. A switch is dead when one of its parts is gone.
+# They are in the same order in the book, with 4 in each row. The book skips the ones a vehicle doesn't have
 const SWITCH_PARTS = {
 	"Engine": ["Engine", "Battery"],
-	"Lights": ["Headlight", "Battery"], # One headlight is enough
-	"Wiper": ["Wiper", "Battery"],
-	"Horn": ["Horn", "Battery"],
 	"Handbrake": [],
+	"Lights": ["Headlight", "Battery"], # One headlight is enough
+	"Cabin light": ["Battery"],
 	"Open hood": ["Hood"], # It also opens without a battery
 	"Open trunk": [],
-	"Cabin light": ["Battery"],
+	"Wiper": ["Wiper", "Battery"],
+	"Horn": ["Horn", "Battery"],
 	"Siren light": ["Lightbar", "Battery"],
 	"Siren sound": ["Lightbar", "Battery"],
 }
@@ -59,7 +60,10 @@ const SWITCH_PARTS = {
 @export var overheat_speed : float = 14.0 # Without a radiator, the engine has no power above this speed. 14 is 50 km/h
 
 @export_group("Sound")
-@export var volume : float = 0.3 # Twice as loud with full throttle
+@export var volume : float = 0.7 # Twice as loud with full throttle
+@export var lowest_pitch : float = 0.52 # How deep the engine sounds at 0 rpm. Only the Vespa uses these two. The cars have EngineLoops.gd
+@export var highest_pitch : float = 1.61 # At max_rpm
+@export var starter_time : float = 0.8 # Seconds you only hear the starter, before the engine runs
 
 @export_group("Stability")
 @export var air_drag : float = 0.55
@@ -72,7 +76,7 @@ const SWITCH_PARTS = {
 var driver : int = 0
 var passenger : int = 0
 
-# True is on. They are in the same order in the book. The trunk (Storage.gd), the car and the police car add more
+# True is on. The trunk (Storage.gd), the car and the police car add more
 var switches = {"Engine": false, "Lights": false, "Wiper": false, "Horn": false, "Handbrake": true, "Open hood": false}
 
 var handbrake_locked : bool: # E on the lever, or the switch in the book. It stays on or off when you leave the car
@@ -83,6 +87,8 @@ var handbrake_on : bool = true # True when the handbrake is locked or held
 
 var open_doors = [] # The doors someone is climbing through. The players set this
 var cables : Node3D # The cables on the battery (Cables.gd). It is null if there are none
+
+var carried_by : CharacterBody3D # The bat that flies away with it (Bat.gd)
 
 var stun_time : float = 0.0 # Seconds left before it works again after a tazer hit it. The battery is fine
 
@@ -99,6 +105,7 @@ var rpm : float = 0.0
 var gear : int = 1 # -1 is reverse
 var _shift_timer : float = 0.0
 var _wiper_timer : float = 0.0 # Above 0 while the wiper moves
+var _engine_time : float = 0.0 # Seconds since the engine started. 0 is off
 var _still_time : float = 0.0 # Seconds the car has been standing still with the handbrake on
 
 # How the car moves on the computer that controls it. The Synchronizer node sends these to everyone,
@@ -112,13 +119,19 @@ var network_spin : Vector3
 @onready var BACK_WHEELS = find_children("Back*", "RayCast3D")
 @onready var WHEELS = FRONT_WHEELS + BACK_WHEELS
 @onready var ENGINE_SOUND = $EngineSound
+@onready var ENGINE_STARTS = $EngineStarts
+@onready var ENGINE_STOPS = $EngineStops
 @onready var HORN_SOUND = $HornSound
 @onready var WIPER = find_child("Wiper")
 @onready var HOOD = find_child("Hood")
 @onready var SYNCHRONIZER = $Synchronizer
 @onready var PARTS = $Parts
+@onready var CRASH_SOUNDS = $CrashSounds
 @onready var STORAGE = $Storage # The trunk or the crate
 @onready var ELECTRICITY = $Electricity
+@onready var LIGHTS = $Lights
+@onready var MOTHS = $Moths # The ones that sit on the headlights
+@onready var BAT_GRIP = $BatGrip # The bat's feet are here when it carries the vehicle
 
 func _ready():
 	set_physics_process(false) # The car is frozen until everyone is here
@@ -134,7 +147,13 @@ func start():
 	control_from(1)
 
 func _physics_process(delta: float) -> void:
-	if is_multiplayer_authority():
+	if is_resting():
+		return
+	if not open_doors.is_empty():
+		wake_up() # So it also stays awake while the door closes
+	if carried_by != null:
+		hang_from_bat()
+	elif is_multiplayer_authority():
 		control_car(delta)
 		send_movement()
 	else:
@@ -142,7 +161,7 @@ func _physics_process(delta: float) -> void:
 
 	stun_time -= delta
 	handbrake_on = handbrake_locked or handbrake_held
-	engine_sound()
+	engine_sound(delta)
 	HORN_SOUND.stream_paused = not is_on("Horn")
 	move_wiper(delta)
 	move_hood(delta)
@@ -158,6 +177,16 @@ func control_car(delta : float):
 	change_gear(delta)
 	drive(delta)
 	stabilize()
+
+# It is parked, nobody has used it for a while and everything is turned off, so its scripts can rest too
+func is_resting() -> bool:
+	if not is_multiplayer_authority() or carried_by != null or stun_time > 0:
+		return false
+	if driver != 0 or passenger != 0 or not open_doors.is_empty():
+		return false
+	if has_light_on() or is_on("Wiper") or is_on("Horn"):
+		return false
+	return sleeping and _still_time > 5.0
 
 # ---- Multiplayer ----
 
@@ -209,12 +238,42 @@ func follow_network(delta : float):
 func lock_handbrake(on : bool):
 	handbrake_locked = on
 
+# ---- Carried by the bat ----
+
+# The bat calls these two on everyone's computer
+func get_carried(bat : CharacterBody3D):
+	carried_by = bat
+	remove_cables()
+
+func get_dumped():
+	carried_by = null
+	freeze = false
+	handbrake_locked = true # So it doesn't roll down from the pile
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	send_movement()
+	wake_up()
+
+# It is frozen, and every computer places it under the bat
+func hang_from_bat():
+	freeze = true
+	throttle = 0.0
+	rpm = idle_rpm
+	for wheel in WHEELS: # They hang down in the air
+		wheel.compression = 0.0
+		wheel.is_slipping = false
+		wheel.spin = 0.0
+	global_transform = carried_by.global_transform * BAT_GRIP.transform.affine_inverse()
+	linear_velocity = carried_by.velocity # You keep this speed if you jump out
+	send_movement()
+
 # ---- Switches ----
 
 # Everyone in the car can use the switches in the book
 @rpc("any_peer", "call_local")
 func turn_switch(switch_name : String, on : bool):
 	switches[switch_name] = on
+	wake_up()
 
 func is_on(switch_name : String) -> bool:
 	return switches[switch_name] and switch_works(switch_name) and stun_time <= 0
@@ -401,10 +460,28 @@ func stop_spin():
 		var slide = 1.0 - speed / linear_velocity.length() # 0 is straight ahead, 1 is sideways
 		apply_torque(-global_basis.y * angular_velocity.y * slide * anti_spin)
 
-func engine_sound():
-	ENGINE_SOUND.stream_paused = not is_on("Engine")
-	ENGINE_SOUND.pitch_scale = max(rpm, idle_rpm) / 8000.0
-	ENGINE_SOUND.volume_db = linear_to_db(volume + throttle * volume)
+func engine_sound(delta : float):
+	if is_on("Engine"):
+		if _engine_time == 0:
+			ENGINE_STARTS.play()
+		_engine_time += delta
+	else:
+		if _engine_time > 0:
+			ENGINE_STARTS.stop()
+			if not switches["Engine"]: # Otherwise it has no power, and Electricity.gd plays another sound
+				ENGINE_STOPS.play()
+		_engine_time = 0.0
+
+	var start_volume = clamp(_engine_time - starter_time, 0.0, 1.0) # It fades in while the sound of the starter fades out
+	play_engine((volume + throttle * volume) * start_volume, delta)
+
+# The Vespa only has one loop. The cars have more of them, so they do this in their own way in car.gd
+func play_engine(engine_volume : float, _delta : float):
+	ENGINE_SOUND.stream_paused = engine_volume == 0
+	ENGINE_SOUND.pitch_scale = lerp(lowest_pitch, highest_pitch, max(rpm, idle_rpm) / max_rpm)
+	if engine_volume > 0:
+		ENGINE_SOUND.volume_linear = engine_volume
+		ENGINE_SOUND.max_db = ENGINE_SOUND.volume_db # So you can also hear the throttle when you sit right next to it
 
 # Fences are also bushes, they just look different
 func _on_bush_detector_area_entered(bush : Area3D):

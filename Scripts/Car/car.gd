@@ -10,6 +10,14 @@ extends "res://Scripts/Car/Vehicle.gd"
 @export var door_angle : float = 65.0 # How far the doors open
 @export var door_speed : float = 200.0 # Degrees per second
 
+@export_group("Cabin Light")
+@export var shortest_light_time : float = 60.0 # Seconds the cabin light is on before it shuts off by itself
+@export var longest_light_time : float = 150.0
+@export var thin_one_distance : float = 30.0 # When the Thin One is closer than this, the time runs faster
+@export var thin_one_speed : float = 2.0 # How much faster. 2 is twice as fast
+
+var _light_timer : float = 0.0 # Seconds left before the cabin light shuts off
+
 @onready var HANDBRAKE_LEVER = $Handbrake/Car_Handbrake/Lever
 @onready var STEERING_WHEEL = $Car_Model/Mount_SteeringWheel/SteeringWheel
 @onready var CABIN_LIGHT = $Cabin_Light # In the ceiling
@@ -19,14 +27,34 @@ extends "res://Scripts/Car/Vehicle.gd"
 func _ready():
 	super() # Runs the same function in Vehicle.gd first
 	switches["Cabin light"] = false
+	_light_timer = randf_range(shortest_light_time, longest_light_time)
 
 func _physics_process(delta: float) -> void:
+	if is_resting():
+		return
 	super(delta) # Runs the same function in Vehicle.gd first
 	turn_steering_wheel(delta)
 	move_handbrake_lever(delta)
+	if is_multiplayer_authority() and is_on("Cabin light"):
+		wear_out_cabin_light(delta)
 	CABIN_LIGHT.visible = is_on("Cabin light") and not ELECTRICITY.is_dark
 	move_door(DOOR_LEFT, -door_angle, delta)
 	move_door(DOOR_RIGHT, door_angle, delta)
+
+# The cabin light is unreliable. Now and then it shuts off, and you have to turn it on again in the book
+func wear_out_cabin_light(delta : float):
+	if is_thin_one_near():
+		delta *= thin_one_speed
+	_light_timer -= delta
+	if _light_timer < 0:
+		_light_timer = randf_range(shortest_light_time, longest_light_time)
+		turn_switch.rpc("Cabin light", false)
+
+func is_thin_one_near() -> bool:
+	for thin_one in get_tree().get_nodes_in_group("ThinOne"):
+		if global_position.distance_to(thin_one.global_position) < thin_one_distance:
+			return true
+	return false
 
 # The light in the cabin counts just as much as the headlights
 func has_light_on() -> bool:
@@ -58,6 +86,9 @@ func move_door(door : Node3D, open_angle : float, delta : float):
 func turn_steering_wheel(delta : float):
 	wheel_turn = lerp(wheel_turn, steering, 12 * delta)
 	STEERING_WHEEL.rotation_degrees.z = wheel_turn * max_wheel_turn
+
+func play_engine(engine_volume : float, delta : float):
+	ENGINE_SOUND.play_loops(inverse_lerp(idle_rpm, max_rpm, max(rpm, idle_rpm)), throttle, engine_volume, delta)
 
 func stabilize():
 	super()

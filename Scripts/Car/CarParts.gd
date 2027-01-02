@@ -5,34 +5,33 @@ extends Node
 # When someone puts a part back, the hidden one is shown again. That way every part always fits the vehicle it is put on
 
 # The parts are found by their name in the vehicle's scene.
-# score: How much of the crash it takes to throw it off. Important parts have a high score
+# speed: It can fall off in crashes faster than this (km/h). Small parts are the first to fall off
+# score: How important the part is. Don pays more for a high score
 # throw: How much of the car's speed it flies away with. Heavy parts land close to the car
 # time: Seconds you hold E to put it back on
 const PARTS = {
-	"Engine": {"score": 50, "throw": 0.15, "time": 6.0},
-	"Battery": {"score": 20, "throw": 0.3, "time": 2.0},
-	"Wheel": {"score": 15, "throw": 0.7, "time": 3.0},
-	"Door_L": {"score": 10, "throw": 0.4, "time": 2.0},
-	"Door_R": {"score": 10, "throw": 0.4, "time": 2.0},
-	"Back_Door_L": {"score": 10, "throw": 0.4, "time": 2.0},
-	"Back_Door_R": {"score": 10, "throw": 0.4, "time": 2.0},
-	"SteeringWheel": {"score": 10, "throw": 0.5, "time": 2.0},
-	"Radiator": {"score": 10, "throw": 0.3, "time": 2.0},
-	"Hood": {"score": 5, "throw": 0.4, "time": 2.0},
-	"Headlight": {"score": 5, "throw": 0.6, "time": 1.0},
-	"Side_Mirror": {"score": 3, "throw": 0.6, "time": 1.0},
-	"Horn": {"score": 3, "throw": 0.6, "time": 1.0},
-	"Lightbar": {"score": 3, "throw": 0.5, "time": 1.0},
-	"Wiper": {"score": 2, "throw": 0.6, "time": 1.0},
-	"Number_Plate": {"score": 1, "throw": 0.6, "time": 1.0},
+	"Engine": {"speed": 70, "score": 50, "throw": 0.15, "time": 6.0},
+	"Battery": {"speed": 70, "score": 20, "throw": 0.3, "time": 2.0},
+	"Wheel": {"speed": 70, "score": 15, "throw": 0.7, "time": 3.0},
+	"Door_L": {"speed": 40, "score": 10, "throw": 0.4, "time": 2.0},
+	"Door_R": {"speed": 40, "score": 10, "throw": 0.4, "time": 2.0},
+	"Back_Door_L": {"speed": 40, "score": 10, "throw": 0.4, "time": 2.0},
+	"Back_Door_R": {"speed": 40, "score": 10, "throw": 0.4, "time": 2.0},
+	"SteeringWheel": {"speed": 40, "score": 10, "throw": 0.5, "time": 2.0},
+	"Radiator": {"speed": 40, "score": 10, "throw": 0.3, "time": 2.0},
+	"Hood": {"speed": 40, "score": 5, "throw": 0.4, "time": 2.0},
+	"Headlight": {"speed": 20, "score": 5, "throw": 0.6, "time": 1.0},
+	"Side_Mirror": {"speed": 20, "score": 3, "throw": 0.6, "time": 1.0},
+	"Horn": {"speed": 20, "score": 3, "throw": 0.6, "time": 1.0},
+	"Lightbar": {"speed": 20, "score": 3, "throw": 0.5, "time": 1.0},
+	"Wiper": {"speed": 20, "score": 2, "throw": 0.6, "time": 1.0},
+	"Number_Plate": {"speed": 20, "score": 1, "throw": 0.6, "time": 1.0},
 }
-const PRICE_PER_SCORE = 5 # Don pays this many dollars for each score. Important parts cost more
+const PRICE_PER_SCORE = 5 # Don pays this many dollars for each score
 const LOOSE_PART = preload("res://Scenes/Car/Part.tscn")
 const OUTLINE = preload("res://Scenes/Car/Part_Outline.tres")
 
-@export var safe_speed : float = 14.0 # No parts fall off if the car loses less speed than this in the crash. 14 is 50 km/h
-@export var score_per_speed : float = 3.6 # Score for each m/s above safe_speed. 3.6 is 1 score for each km/h
-@export var max_lost_parts : int = 6 # The most parts one crash can throw off
+@export var sure_speed : float = 180.0 # A part always falls off when the crash is this many km/h faster than its speed. Lower means more lost parts
 @export var side_speed : float = 3.0 # How fast the parts fly away from the car
 @export var up_speed : float = 3.0
 @export var body_price : int = 215 # What Don pays for the car when all the parts are gone
@@ -43,6 +42,10 @@ var missing : Array[Node3D] = [] # The parts that are gone
 var battery_is_dead : bool = false
 
 @onready var CAR = get_parent()
+@onready var PART_IS_ON = $"../PartSounds/PartIsOn"
+@onready var PART_IS_EJECTED = $"../PartSounds/PartIsEjected"
+@onready var CABLES_CLAMP_ON = $"../PartSounds/CablesClampOn" # Cables.gd plays these two
+@onready var JUMP_START_WORKS = $"../PartSounds/JumpStartWorks"
 
 func _ready():
 	for model in CAR.find_children("*", "Node3D"):
@@ -78,18 +81,16 @@ func get_price(with_every_part : bool) -> int:
 # ---- Losing parts ----
 
 # The Damage node calls this, only on the computer that moves the car.
-# The crash has a score, and random parts fly off until it is used up
+# Every part rolls its own dice. The faster the crash, the bigger the chance that it falls off
 func crash(crash_speed : float, car_velocity : Vector3):
-	var score = (crash_speed - safe_speed) * score_per_speed
-	var lost_parts = 0
-	var random_parts = parts.duplicate()
-	random_parts.shuffle()
-	for part in random_parts:
-		var part_score = PARTS[part.name].score
-		if not part in missing and part_score <= score and lost_parts < max_lost_parts:
-			score -= part_score
-			lost_parts += 1
-			throw_off.rpc(parts.find(part), get_throw_velocity(part, car_velocity), randi())
+	var lost_a_part = false
+	for i in parts.size():
+		var chance = (crash_speed * 3.6 - PARTS[parts[i].name].speed) / sure_speed
+		if not parts[i] in missing and randf() < chance:
+			throw_off.rpc(i, get_throw_velocity(parts[i], car_velocity), randi())
+			lost_a_part = true
+	if lost_a_part:
+		CAR.CRASH_SOUNDS.part_breaks_off.rpc()
 
 func get_throw_velocity(part : Node3D, car_velocity : Vector3) -> Vector3:
 	var direction = CAR.global_position.direction_to(part.global_position)
@@ -98,11 +99,14 @@ func get_throw_velocity(part : Node3D, car_velocity : Vector3) -> Vector3:
 	velocity += Vector3.UP * up_speed * randf_range(0.5, 1.5)
 	return velocity
 
-# Someone ejected the part in the book. Only the computer that moves the car can throw it off
+# Someone ejected the part in the book. Everyone hears it, but only the computer that moves the car can throw it off
 @rpc("any_peer", "call_local")
 func ask_to_eject(part_index : int):
 	var part = parts[part_index]
-	if is_multiplayer_authority() and not part in missing:
+	if part in missing:
+		return
+	PART_IS_EJECTED.play()
+	if is_multiplayer_authority():
 		throw_off.rpc(part_index, get_throw_velocity(part, CAR.linear_velocity), randi())
 
 # The number gives the loose part the same name on every computer
@@ -157,6 +161,7 @@ func show_outline(part : Node3D, on : bool):
 
 # This runs for everyone
 func put_on(part : Node3D, loose_part : RigidBody3D):
+	PART_IS_ON.play()
 	if not part in missing: # The dead battery falls out
 		throw_off(parts.find(part), get_throw_velocity(part, Vector3.ZERO), loose_part.name.hash())
 	missing.erase(part)

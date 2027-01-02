@@ -68,9 +68,8 @@ func place_logs():
 func is_free(pos : Vector2, room : float) -> bool:
 	if map._trail_distances[map.get_index_near(pos)] < map.trail_width / 2 + room:
 		return false
-	for road_point in map._road_points:
-		if pos.distance_to(road_point) < map.road_width / 2 + 1:
-			return false
+	if map._road_distances[map.get_index_near(pos)] < map.road_width / 2 + 1:
+		return false
 	for other in get_tree().get_nodes_in_group("Tree") + streetlights.get_children() + get_children():
 		if pos.distance_to(Vector2(other.position.x, other.position.z)) < room:
 			return false

@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="AudioStream" path="res://Sounds/Streetlights/Hum.wav" id="hum"]
+[ext_resource type="AudioStream" path="res://Sounds/Streetlights/Blink1.wav" id="blink1"]
+[ext_resource type="AudioStream" path="res://Sounds/Streetlights/Blink2.wav" id="blink2"]
+[ext_resource type="AudioStream" path="res://Sounds/Streetlights/Blink3.wav" id="blink3"]
+[ext_resource type="AudioStream" path="res://Sounds/Streetlights/Blink4.wav" id="blink4"]
+
+[sub_resource type="AudioStreamRandomizer" id="Blinks"]
+random_pitch = 1.08
+streams_count = 4
+stream_0/stream = ExtResource("blink1")
+stream_1/stream = ExtResource("blink2")
+stream_2/stream = ExtResource("blink3")
+stream_3/stream = ExtResource("blink4")
+
+[node name="LightSounds" type="Node3D"]
+
+[node name="Hum" type="AudioStreamPlayer3D" parent="."]
+process_mode = 3
+stream = ExtResource("hum")
+unit_size = 1.0
+max_distance = 15.0
+
+[node name="Blink" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Blinks")
+unit_size = 2.3
+max_distance = 20.0
+max_polyphony = 3

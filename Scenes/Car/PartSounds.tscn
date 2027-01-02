@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="AudioStream" path="res://Sounds/Parts/PartIsOn1.wav" id="PartIsOn1"]
+[ext_resource type="AudioStream" path="res://Sounds/Parts/PartIsOn2.wav" id="PartIsOn2"]
+[ext_resource type="AudioStream" path="res://Sounds/Parts/PartIsEjected1.wav" id="PartIsEjected1"]
+[ext_resource type="AudioStream" path="res://Sounds/Parts/PartIsEjected2.wav" id="PartIsEjected2"]
+[ext_resource type="AudioStream" path="res://Sounds/Parts/CablesClampOn1.wav" id="CablesClampOn1"]
+[ext_resource type="AudioStream" path="res://Sounds/Parts/CablesClampOn2.wav" id="CablesClampOn2"]
+[ext_resource type="AudioStream" path="res://Sounds/Parts/JumpStartWorks.wav" id="JumpStartWorks"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PartIsOn"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("PartIsOn1")
+stream_1/stream = ExtResource("PartIsOn2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PartIsEjected"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("PartIsEjected1")
+stream_1/stream = ExtResource("PartIsEjected2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_CablesClampOn"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("CablesClampOn1")
+stream_1/stream = ExtResource("CablesClampOn2")
+
+[node name="PartSounds" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+
+[node name="PartIsOn" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PartIsOn")
+unit_size = 3.0
+max_distance = 60.0
+
+[node name="PartIsEjected" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PartIsEjected")
+unit_size = 3.0
+max_distance = 60.0
+
+[node name="CablesClampOn" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_CablesClampOn")
+unit_size = 3.0
+max_distance = 60.0
+
+[node name="JumpStartWorks" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("JumpStartWorks")
+unit_size = 3.0
+max_distance = 60.0

@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Scripts/Menu/Lobby.gd" id="lobby"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/PopJoin.wav" id="pop_join"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/PopLeave.wav" id="pop_leave"]
 [ext_resource type="PackedScene" path="res://Scenes/Menu/LobbySpot.tscn" id="spot"]
 [ext_resource type="Material" path="res://Models/HighPoly/Ground/Ground.tres" id="ground_material"]
 [ext_resource type="BoxMesh" path="res://Models/HighPoly/Ground/RoadLine.tres" id="line"]
@@ -884,6 +886,12 @@ transform = Transform3D(0.0208, 0, 0.9998, 0, 1, 0, -0.9998, 0, 0.0208, 5.2, 0, 
 
 [node name="Fence4" parent="Fences" instance=ExtResource("fence")]
 transform = Transform3D(-0.0292, 0, 0.9996, 0, 1, 0, -0.9996, 0, -0.0292, 5.4, 0, -35)
+
+[node name="PopJoin" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("pop_join")
+
+[node name="PopLeave" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("pop_leave")
 
 [node name="UserInterface" type="CanvasLayer" parent="."]
 

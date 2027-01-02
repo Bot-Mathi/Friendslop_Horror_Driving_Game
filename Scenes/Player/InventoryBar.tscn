@@ -4,6 +4,8 @@
 [ext_resource type="Texture2D" path="res://Models/Book/Belt_Paper.png" id="belt_paper"]
 [ext_resource type="Texture2D" path="res://Models/Book/Trunk_Paper.png" id="trunk_paper"]
 [ext_resource type="FontFile" path="res://Fonts/PermanentMarker.woff2" id="marker"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PaperUp.wav" id="paper_up"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PaperDown.wav" id="paper_down"]
 
 [node name="InventoryBar" type="Control"]
 visible = false
@@ -15,6 +17,14 @@ anchor_bottom = 1.0
 offset_top = -150.0
 mouse_filter = 2
 script = ExtResource("bar")
+
+[node name="PaperUp" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("paper_up")
+volume_db = -8.0
+
+[node name="PaperDown" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("paper_down")
+volume_db = -8.0
 
 [node name="Papers" type="HBoxContainer" parent="."]
 layout_mode = 1

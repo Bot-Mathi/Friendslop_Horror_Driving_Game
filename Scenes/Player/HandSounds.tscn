@@ -1,0 +1,136 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Player/HandSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PickUp1.wav" id="PickUp1"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PickUp2.wav" id="PickUp2"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PickUp3.wav" id="PickUp3"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PickUpHeavy1.wav" id="PickUpHeavy1"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PickUpHeavy2.wav" id="PickUpHeavy2"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/Belt1.wav" id="Belt1"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/Belt2.wav" id="Belt2"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PutInTrunk1.wav" id="PutInTrunk1"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PutInTrunk2.wav" id="PutInTrunk2"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/PutInTrunk3.wav" id="PutInTrunk3"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/FlashlightOn.wav" id="FlashlightOn"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/FlashlightOff.wav" id="FlashlightOff"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/BookOpens.wav" id="BookOpens"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/BookCloses.wav" id="BookCloses"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/BookSwitchOn.wav" id="BookSwitchOn"]
+[ext_resource type="AudioStream" path="res://Sounds/Inventory/BookSwitchOff.wav" id="BookSwitchOff"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PickUp"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("PickUp1")
+stream_1/stream = ExtResource("PickUp2")
+stream_2/stream = ExtResource("PickUp3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PickUpHeavy"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("PickUpHeavy1")
+stream_1/stream = ExtResource("PickUpHeavy2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_Belt"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("Belt1")
+stream_1/stream = ExtResource("Belt2")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_PutInTrunk"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("PutInTrunk1")
+stream_1/stream = ExtResource("PutInTrunk2")
+stream_2/stream = ExtResource("PutInTrunk3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_FlashlightOn"]
+random_pitch = 1.04
+streams_count = 1
+stream_0/stream = ExtResource("FlashlightOn")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_FlashlightOff"]
+random_pitch = 1.04
+streams_count = 1
+stream_0/stream = ExtResource("FlashlightOff")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_BookOpens"]
+random_pitch = 1.04
+streams_count = 1
+stream_0/stream = ExtResource("BookOpens")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_BookCloses"]
+random_pitch = 1.04
+streams_count = 1
+stream_0/stream = ExtResource("BookCloses")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_SwitchOn"]
+random_pitch = 1.04
+streams_count = 1
+stream_0/stream = ExtResource("BookSwitchOn")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_SwitchOff"]
+random_pitch = 1.04
+streams_count = 1
+stream_0/stream = ExtResource("BookSwitchOff")
+
+[node name="HandSounds" type="Node3D"]
+script = ExtResource("script")
+
+[node name="PickUp" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PickUp")
+volume_db = -4.0
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="PickUpHeavy" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PickUpHeavy")
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="Belt" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_Belt")
+volume_db = -4.0
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="PutInTrunk" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_PutInTrunk")
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="FlashlightOn" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_FlashlightOn")
+volume_db = -6.0
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="FlashlightOff" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_FlashlightOff")
+volume_db = -6.0
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="BookOpens" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_BookOpens")
+volume_db = -3.0
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="BookCloses" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_BookCloses")
+volume_db = -3.0
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="SwitchOn" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_SwitchOn")
+volume_db = -4.0
+unit_size = 2.0
+max_distance = 25.0
+
+[node name="SwitchOff" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_SwitchOff")
+volume_db = -4.0
+unit_size = 2.0
+max_distance = 25.0

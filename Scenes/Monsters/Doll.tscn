@@ -4,12 +4,24 @@
 [ext_resource type="Script" path="res://Scripts/Monsters/Doll.gd" id="doll_script"]
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Monsters/Doll.glb" id="doll"]
 [ext_resource type="PackedScene" path="res://Scenes/Player/MapMarker.tscn" id="map_marker"]
-[ext_resource type="AudioStream" path="res://Sounds/DollGiggle.wav" id="giggle"]
-[ext_resource type="AudioStream" path="res://Sounds/DollScratch.wav" id="scratch"]
-[ext_resource type="AudioStream" path="res://Sounds/DollScream.wav" id="scream"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/CrawlLoop.wav" id="crawl_loop"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/Giggle1.wav" id="giggle1"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/Giggle2.wav" id="giggle2"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/Giggle3.wav" id="giggle3"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/Warning.wav" id="warning"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/Jump.wav" id="jump"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/LandOnFace.wav" id="land_on_face"]
+[ext_resource type="AudioStream" path="res://Sounds/Doll/FlyOff.wav" id="fly_off"]
 
 [sub_resource type="BoxShape3D" id="Box"]
 size = Vector3(0.44, 0.66, 0.36)
+
+[sub_resource type="AudioStreamRandomizer" id="Giggles"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("giggle1")
+stream_1/stream = ExtResource("giggle2")
+stream_2/stream = ExtResource("giggle3")
 
 [node name="Doll" groups=["Doll"] instance=ExtResource("part")]
 mass = 3.0
@@ -25,14 +37,27 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.33, 0)
 [node name="MapMarker" parent="." instance=ExtResource("map_marker")]
 is_enemy = true
 
+[node name="CrawlLoop" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("crawl_loop")
+unit_size = 4.0
+max_distance = 40.0
+
 [node name="Giggle" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("giggle")
+stream = SubResource("Giggles")
 unit_size = 5.0
 
-[node name="Scratch" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("scratch")
+[node name="Warning" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("warning")
 unit_size = 5.0
 
-[node name="Scream" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("scream")
+[node name="Jump" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("jump")
+unit_size = 5.0
+
+[node name="LandOnFace" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("land_on_face")
+unit_size = 5.0
+
+[node name="FlyOff" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("fly_off")
 unit_size = 12.0

@@ -11,6 +11,8 @@ const FORK_AXIS = Vector3(0, 0.934, -0.358) # The fork leans 21 degrees back, an
 @export var balance : float = 150.0 # How hard it tries to stay upright
 @export var balance_damping : float = 25.0 # Stops it from wobbling
 @export var lean_speed : float = 10.0 # How fast it leans into a turn. Lower is calmer
+@export var weight_height : float = 0.25 # Where its weight is, in meters above the ground. Low keeps it upright
+@export var fallen_weight_height : float = 0.55 # In the middle of the hitbox, so it lies flat on its side
 
 var has_fallen : bool = false # It lies on the ground until someone picks it up
 var _lean : float = 0.0 # How much it leans into the turn. Positive is to the left
@@ -77,6 +79,7 @@ func stabilize():
 	var turn_lean = clamp(atan(turn_force), -deg_to_rad(max_lean), deg_to_rad(max_lean))
 	_lean = lerp(_lean, turn_lean, lean_speed * get_physics_process_delta_time())
 
+	center_of_mass.y = fallen_weight_height if has_fallen else weight_height
 	if has_fallen:
 		_lean = deg_to_rad(90)
 

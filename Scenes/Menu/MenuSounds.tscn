@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Menu/MenuSounds.gd" id="menu_sounds"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/ButtonPoint.wav" id="button_point"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/ButtonClick.wav" id="button_click"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/TwoHonks.wav" id="two_honks"]
+[ext_resource type="AudioStream" path="res://Sounds/Menu/LobbyMusic.wav" id="lobby_music"]
+
+[node name="MenuSounds" type="Node"]
+process_mode = 3
+script = ExtResource("menu_sounds")
+
+[node name="ButtonPoint" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("button_point")
+
+[node name="ButtonClick" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("button_click")
+
+[node name="TwoHonks" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("two_honks")
+
+[node name="LobbyMusic" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("lobby_music")

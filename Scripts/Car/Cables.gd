@@ -26,10 +26,12 @@ func take(new_car : RigidBody3D, player : CharacterBody3D):
 	car = new_car
 	car.cables = self
 	carrier = player
+	car.PARTS.CABLES_CLAMP_ON.play()
 
 func connect_to(new_car : RigidBody3D):
 	other_car = new_car
 	other_car.cables = self
+	other_car.PARTS.CABLES_CLAMP_ON.play()
 	coil = carrier.carried
 	carrier.lose_carried()
 	coil.carrier = null
@@ -38,10 +40,13 @@ func connect_to(new_car : RigidBody3D):
 	carrier.cables = null
 	carrier = null
 	if car.PARTS.has_part("Battery") or other_car.PARTS.has_part("Battery"): # A dead battery doesn't count
-		car.PARTS.battery_is_dead = false
-		other_car.PARTS.battery_is_dead = false
+		for vehicle in [car, other_car]:
+			if vehicle.PARTS.battery_is_dead:
+				vehicle.PARTS.JUMP_START_WORKS.play()
+			vehicle.PARTS.battery_is_dead = false
 
 func remove():
+	car.PARTS.PART_IS_EJECTED.play() # The cables sound like a part that comes off
 	car.cables = null
 	if other_car != null:
 		other_car.cables = null

@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Forest/ForestSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/WindLoop.wav" id="wind"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/TreeCreak1.wav" id="creak1"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/TreeCreak2.wav" id="creak2"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/TreeCreak3.wav" id="creak3"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/TreeCreak4.wav" id="creak4"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/Owl1.wav" id="owl1"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/Owl2.wav" id="owl2"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/Wolf1.wav" id="wolf1"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/Wolf2.wav" id="wolf2"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/FarBranch1.wav" id="branch1"]
+[ext_resource type="AudioStream" path="res://Sounds/Forest/FarBranch2.wav" id="branch2"]
+
+[sub_resource type="AudioStreamRandomizer" id="Creaks"]
+random_pitch = 1.08
+streams_count = 4
+stream_0/stream = ExtResource("creak1")
+stream_1/stream = ExtResource("creak2")
+stream_2/stream = ExtResource("creak3")
+stream_3/stream = ExtResource("creak4")
+
+[sub_resource type="AudioStreamRandomizer" id="Animals"]
+random_pitch = 1.08
+streams_count = 4
+stream_0/stream = ExtResource("owl1")
+stream_1/stream = ExtResource("owl2")
+stream_2/stream = ExtResource("wolf1")
+stream_3/stream = ExtResource("wolf2")
+
+[sub_resource type="AudioStreamRandomizer" id="Branches"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("branch1")
+stream_1/stream = ExtResource("branch2")
+
+[node name="ForestSounds" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Wind" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("wind")
+volume_db = -80.0
+autoplay = true
+
+[node name="Creak" type="AudioStreamPlayer3D" parent="."]
+top_level = true
+stream = SubResource("Creaks")
+unit_size = 6.0
+
+[node name="Animal" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Animals")
+unit_size = 12.0
+
+[node name="Branch" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Branches")
+unit_size = 16.0

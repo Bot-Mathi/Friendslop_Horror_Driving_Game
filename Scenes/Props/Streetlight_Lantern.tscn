@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://Models/HighPoly/Streetlights/Streetlight_Lantern.glb" id="model"]
 [ext_resource type="Script" path="res://Scripts/Props/Streetlight.gd" id="script"]
 [ext_resource type="Shader" path="res://Shaders/light_beam.gdshader" id="beam"]
+[ext_resource type="PackedScene" path="res://Scenes/Props/LightSounds.tscn" id="light_sounds"]
 
 [sub_resource type="StandardMaterial3D" id="GlowingGlass"]
 albedo_color = Color(0.75, 0.9, 0.62, 1)
@@ -49,3 +50,6 @@ spot_angle_attenuation = 0.8
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.80, 0)
 cast_shadow = 0
 mesh = SubResource("BeamMesh")
+
+[node name="LightSounds" parent="." instance=ExtResource("light_sounds")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)

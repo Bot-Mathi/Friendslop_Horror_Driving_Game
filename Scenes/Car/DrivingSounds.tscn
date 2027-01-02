@@ -1,0 +1,100 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Car/DrivingSounds.gd" id="script"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/TiresAsphalt.wav" id="TiresAsphalt"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/TiresDirt.wav" id="TiresDirt"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/TiresGrass.wav" id="TiresGrass"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/TireScreech.wav" id="TireScreech"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/Scraping.wav" id="Scraping"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/Wind.wav" id="Wind"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/SmokingEngine.wav" id="SmokingEngine"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/Landing1.wav" id="Landing1"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/Landing2.wav" id="Landing2"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/Landing3.wav" id="Landing3"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/GearShift1.wav" id="GearShift1"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/GearShift2.wav" id="GearShift2"]
+[ext_resource type="AudioStream" path="res://Sounds/Car/Wiper.wav" id="Wiper"]
+
+[sub_resource type="AudioStreamRandomizer" id="Random_Landing"]
+random_pitch = 1.08
+streams_count = 3
+stream_0/stream = ExtResource("Landing1")
+stream_1/stream = ExtResource("Landing2")
+stream_2/stream = ExtResource("Landing3")
+
+[sub_resource type="AudioStreamRandomizer" id="Random_GearShift"]
+random_pitch = 1.08
+streams_count = 2
+stream_0/stream = ExtResource("GearShift1")
+stream_1/stream = ExtResource("GearShift2")
+
+[node name="DrivingSounds" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+script = ExtResource("script")
+
+[node name="TiresAsphalt" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("TiresAsphalt")
+volume_db = -80.0
+unit_size = 2.0
+max_db = 0.0
+max_distance = 60.0
+
+[node name="TiresDirt" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("TiresDirt")
+volume_db = -80.0
+unit_size = 2.0
+max_db = 0.0
+max_distance = 60.0
+
+[node name="TiresGrass" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("TiresGrass")
+volume_db = -80.0
+unit_size = 2.0
+max_db = 0.0
+max_distance = 60.0
+
+[node name="TireScreech" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("TireScreech")
+volume_db = -80.0
+unit_size = 6.0
+max_db = 0.0
+max_distance = 100.0
+
+[node name="Scraping" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("Scraping")
+volume_db = -80.0
+unit_size = 5.0
+max_db = 0.0
+max_distance = 80.0
+
+[node name="Wind" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("Wind")
+volume_db = -80.0
+unit_size = 1.0
+max_db = 0.0
+max_distance = 15.0
+
+[node name="SmokingEngine" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("SmokingEngine")
+volume_db = -80.0
+unit_size = 2.0
+max_db = 0.0
+max_distance = 40.0
+
+[node name="Landing" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_Landing")
+unit_size = 6.0
+max_db = 0.0
+max_distance = 80.0
+
+[node name="GearShift" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Random_GearShift")
+unit_size = 1.5
+max_db = 0.0
+max_distance = 20.0
+
+[node name="WiperSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("Wiper")
+unit_size = 1.5
+max_db = 0.0
+max_distance = 15.0

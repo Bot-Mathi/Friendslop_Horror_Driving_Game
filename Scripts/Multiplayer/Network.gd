@@ -63,9 +63,11 @@ func join_game(address : String) -> Error:
 	return error
 
 func open_lobby():
+	MenuSounds.start_music()
 	get_tree().change_scene_to_file("res://Scenes/Menu/Lobby.tscn")
 
 func leave_game():
+	MenuSounds.stop_music()
 	_map_checks.clear()
 	choices.clear()
 	people.clear()
@@ -162,6 +164,7 @@ func start_game():
 func load_forest(host_seed : int, all_choices : Dictionary):
 	map_seed = host_seed
 	choices = all_choices # So everyone gets the same vehicles, even if someone changed theirs in the last moment
+	MenuSounds.TWO_HONKS.play()
 	get_tree().change_scene_to_file("res://Scenes/Forest/Forest.tscn")
 
 # Everyone tells the host when their map is done.

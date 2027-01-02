@@ -20,6 +20,10 @@ func start():
 	_time = 0.0
 	SOUND.play()
 
+func stop():
+	_time = INF
+	SOUND.stop()
+
 func is_charging() -> bool:
 	return _time < charge_time
 

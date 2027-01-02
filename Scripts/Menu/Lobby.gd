@@ -5,6 +5,10 @@ extends Node3D
 
 const VehicleChoices = preload("res://Scripts/Multiplayer/VehicleChoices.gd")
 const COLOR_BUTTON = preload("res://Scenes/Menu/ColorButton.tscn")
+const QUIET_TIME = 1.0 # Seconds. When you join, you first hear about everyone who is already here. That is silent
+
+var _is_quiet : bool = true
+var _old_choices = {} # What everyone had chosen before, so we can hear when someone changes it
 
 @onready var SPOTS = $Spots.get_children() # The closest one is first
 @onready var INFO_TEXT = $UserInterface/InfoText
@@ -15,6 +19,8 @@ const COLOR_BUTTON = preload("res://Scenes/Menu/ColorButton.tscn")
 @onready var COLORS = $UserInterface/Paper/Colors
 @onready var READY_BUTTON = $UserInterface/Paper/ReadyButton
 @onready var HELP_TEXT = $UserInterface/Paper/HelpText
+@onready var POP_JOIN = $PopJoin
+@onready var POP_LEAVE = $PopLeave
 
 func _ready():
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -26,9 +32,11 @@ func _ready():
 
 	MONSTER_CHECK_BOX.button_pressed = Network.show_monsters
 	Network.choices_changed.connect(show_players)
-	multiplayer.peer_connected.connect(show_players)
-	multiplayer.peer_disconnected.connect(show_players)
+	multiplayer.peer_connected.connect(player_joined)
+	multiplayer.peer_disconnected.connect(player_left)
 	show_players()
+	await get_tree().create_timer(QUIET_TIME).timeout
+	_is_quiet = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("exit"):
@@ -37,10 +45,20 @@ func _unhandled_input(event: InputEvent) -> void:
 func get_my_choice() -> Array:
 	return Network.get_choice(multiplayer.get_unique_id())
 
+# The id is not used in these two, but the signals send it
+func player_joined(_id : int):
+	if not _is_quiet:
+		POP_JOIN.play()
+	show_players()
+
+func player_left(_id : int):
+	POP_LEAVE.play()
+	show_players()
+
 # ---- What you see ----
 
-# Runs every time someone joins, leaves or chooses something. The id is not used here, but the signals send it
-func show_players(_id : int = 0):
+# Runs every time someone joins, leaves or chooses something
+func show_players():
 	var ids = Network.get_players()
 	var my_id = multiplayer.get_unique_id()
 	var names = {}
@@ -53,6 +71,7 @@ func show_players(_id : int = 0):
 	for i in SPOTS.size():
 		if i < ids.size():
 			show_player(SPOTS[i], ids[i], names[ids[i]])
+			play_sounds(SPOTS[i], ids[i])
 		else:
 			SPOTS[i].clear()
 	show_paper()
@@ -67,6 +86,18 @@ func show_player(spot : Node3D, id : int, player_name : String):
 	if id == multiplayer.get_unique_id():
 		player_name += " (you)"
 	spot.show_player(player_name, Network.get_person(id), choice, text)
+
+# Only when they have changed something
+func play_sounds(spot : Node3D, id : int):
+	var choice = Network.get_choice(id)
+	var old_choice = _old_choices.get(id, choice)
+	_old_choices[id] = choice
+	if _is_quiet:
+		return
+	if choice[0] != old_choice[0] or choice[1] != old_choice[1]:
+		spot.play_drop()
+	if choice[2] and not old_choice[2]:
+		spot.play_ready()
 
 func show_paper():
 	var choice = get_my_choice()

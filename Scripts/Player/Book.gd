@@ -86,7 +86,9 @@ func make_pages():
 	TITLE.text = _car.scene_file_path.get_file().get_basename().capitalize().to_upper() # PoliceCar.tscn is POLICE CAR
 	FULL_PRICE.text = "$%d with every part" % _car.PARTS.get_price(true)
 
-	for switch_name in _car.switches:
+	for switch_name in _car.SWITCH_PARTS: # They are in the right order there
+		if switch_name not in _car.switches: # The Vespa has no trunk and no cabin light
+			continue
 		var box = SWITCH_BOX.instantiate()
 		box.switch_name = switch_name
 		box.get_node("Name").text = switch_name
@@ -222,7 +224,9 @@ func press_box():
 	elif _box.parts.size() > 1:
 		open_choice(_box)
 	elif _box.switch_name != "" and _box.switch_name != "Horn":
-		_car.turn_switch.rpc(_box.switch_name, not _car.switches[_box.switch_name])
+		var on = not _car.switches[_box.switch_name]
+		_car.turn_switch.rpc(_box.switch_name, on)
+		PLAYER.HAND_SOUNDS.flip_switch.rpc(on)
 
 # Only tells the others when it starts and stops
 func honk(on : bool):
